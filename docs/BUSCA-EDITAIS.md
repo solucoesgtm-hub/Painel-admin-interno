@@ -1,0 +1,47 @@
+# Busca de editais — desenho
+
+Objetivo: achar editais de **fomento, subvenção e aceleração/investimento** em que a GTM possa entrar,
+dizer se cada um se encaixa no perfil da empresa e, quando um sócio pedir, entregar um resumo completo
+(datas, fases, avaliação, valores, documentos, pontos de atenção) para decidir a inscrição.
+
+Referência de produto: o Munnin Crow (munnincrow.com.br) mostra publicamente uma lista de editais
+abertos com filtro por órgão e estado, e uma ficha por edital com prazo, valor, chamadas, resumo,
+objetivo e link para o PDF oficial. Usamos só o que ele mostra a qualquer visitante como referência
+de funcionalidade. Não copiamos código, dados nem textos dele: buscamos direto nas fontes oficiais.
+
+## Decisões (04/12/2026)
+- Fontes iniciais: fomento e inovação (FAPES, FINEP, Sebrae, CNPq, BNDES e programas de aceleração).
+  Licitações (PNCP) ficam para depois.
+- Tipos: subvenção (dinheiro sem devolução) **e** aceleração com aporte, como o Genesis.
+- IA: a busca e o filtro rodam por regras, sem custo. O Claude só lê o edital quando um sócio clica
+  em **Analisar** (estimativa de R$ 1 a R$ 3 por edital), passando pela trava de créditos
+  (`liberarIa`, nova finalidade `edital`).
+
+## Como funciona
+1. **Radar** (rotina diária pela Vercel Cron, `/api/editais/radar`, protegida por segredo):
+   cada fonte tem um leitor próprio (`src/lib/editais/fontes/*.ts`) que lê a página oficial de
+   chamadas abertas e devolve: órgão, título, link, PDF, prazo, valor (quando houver), UF e texto curto.
+   Novos editais entram em `editais` com origem `radar`; os já vistos só atualizam prazo e situação.
+2. **Encaixe por regras** (`src/lib/regras/encaixe-edital.ts`, com testes), contra o Perfil GTM
+   (Nossa empresa): porte (MEI/ME/EPP), UF/município, CNAE e área, palavras-chave de interesse
+   (IA, automação, atendimento, software), exigência de doutor/ICT/CNPJ com tempo mínimo.
+   Resultado: **Encaixa**, **Talvez** ou **Não encaixa**, sempre com os motivos em texto.
+3. **Análise com IA** (sob pedido): o Claude lê o PDF oficial e devolve, em formato fixo (Zod):
+   resumo, objetivo, público, valores e contrapartida, cronograma com fases e datas, critérios de
+   avaliação com pesos, documentos exigidos, requisitos eliminatórios marcados contra o perfil
+   (Atende / Não atende / Verificar, com página e trecho — sem página citada vira Verificar,
+   como já manda `src/lib/regras/editais.ts`) e pontos de atenção.
+4. **Telas**: a tela Editais atual vira a lista com filtros (órgão, tipo, encaixe, prazo),
+   a ficha mostra o encaixe, a análise e os botões Analisar / Vou me inscrever / Descartar.
+   Prazos de editais escolhidos entram na Agenda e no Início.
+
+## Etapas
+1. Tabela `editais` no Neon (migração Drizzle), radar com FAPES e FINEP, encaixe por regras, lista e ficha.
+2. Demais fontes (Sebrae, CNPq, BNDES, aceleração).
+3. Análise com IA sob pedido e prazos na Agenda.
+4. Depois: alertas por notificação, licitações (PNCP).
+
+## Riscos
+- Sites dos órgãos mudam de formato: cada leitor tem teste com página salva e o radar registra falhas
+  por fonte, em vez de parar tudo.
+- O resumo é apoio, não substitui o edital: a ficha sempre leva ao PDF oficial e às retificações.
