@@ -139,9 +139,11 @@ export function GraficoArea({
   comparacao,
   formato = "brl",
   altura = 240,
+  cor = SERIES[0],
 }: {
   dados: Record<string, string | number>[];
   x: string;
+  cor?: string;
   principal: { chave: string; nome: string };
   comparacao?: { chave: string; nome: string };
   formato?: Formato;
@@ -154,8 +156,8 @@ export function GraficoArea({
         <AreaChart data={dados} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={`area-${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={SERIES[0]} stopOpacity={0.32} />
-              <stop offset="100%" stopColor={SERIES[0]} stopOpacity={0} />
+              <stop offset="0%" stopColor={cor} stopOpacity={0.32} />
+              <stop offset="100%" stopColor={cor} stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke={GRADE} />
@@ -169,7 +171,7 @@ export function GraficoArea({
             <Area type="monotone" dataKey={comparacao.chave} name={comparacao.nome} stroke={SERIES[1]} strokeWidth={2}
               strokeDasharray="5 5" fill="none" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--c-offwhite)" }} />
           )}
-          <Area type="monotone" dataKey={principal.chave} name={principal.nome} stroke={SERIES[0]} strokeWidth={2.5}
+          <Area type="monotone" dataKey={principal.chave} name={principal.nome} stroke={cor} strokeWidth={2.5}
             fill={`url(#area-${id})`} dot={false} activeDot={{ r: 6, strokeWidth: 2, stroke: "var(--c-offwhite)" }} />
         </AreaChart>
       </ResponsiveContainer>

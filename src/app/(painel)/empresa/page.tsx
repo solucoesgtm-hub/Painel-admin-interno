@@ -32,10 +32,9 @@ import {
   Etiqueta,
   Medidor,
 } from "@/components/ui/base";
-import { FATURAMENTO_MESES, MEI } from "@/lib/demo/dados";
+import { lerCaixa, meiDoAno } from "@/lib/caixa";
 import { brl, data, dataCurta, diaSemana, hojeISO, pct, somarDias } from "@/lib/formato";
 import { camposFaltando, estadoContrato, resumoContratos, usuarioInstagram } from "@/lib/regras/empresa";
-import { limiteMei, situacaoMei } from "@/lib/regras/mei";
 import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios } from "@/lib/repositorio";
 import { emailContaServico } from "@/lib/google-agenda";
 import { exigirSocio } from "@/lib/sessao";
@@ -49,12 +48,13 @@ export const metadata: Metadata = { title: "Nossa empresa" };
 export default async function NossaEmpresa() {
   await exigirSocio();
   const hoje = hojeISO();
-  const [empresa, socios, contratos, leads, agenda] = await Promise.all([
+  const [empresa, socios, contratos, leads, agenda, caixa] = await Promise.all([
     buscarEmpresa(),
     listarSocios(),
     listarContratos(),
     listarLeads(),
     listarEventos(hoje, somarDias(hoje, 7)),
+    lerCaixa(hoje),
   ]);
 
   const faltando = camposFaltando(empresa);
@@ -64,13 +64,14 @@ export default async function NossaEmpresa() {
     .filter(({ e }) => e.tipo !== "vigente" && e.tipo !== "encerrado")
     .slice(0, 4);
 
-  // Financeiro: ainda vem do provedor de demonstração (ver /financeiro).
-  const mes = FATURAMENTO_MESES.at(-1)!;
+  // Financeiro: do extrato do banco (zerado enquanto o Inter não estiver ligado).
+  const mes = caixa.serie.at(-1)!;
   const resultado = mes.entradas - mes.saidas;
   const ano = Number(hoje.slice(0, 4));
-  const limite = limiteMei(ano, new Date(`${MEI.abertura}T12:00:00`));
-  const mei = situacaoMei(MEI.faturadoNoAno, limite);
-  const provedorDemo = (process.env.PROVEDOR_BANCARIO ?? "demo") === "demo";
+  const mei = meiDoAno(ano, caixa.faturadoNoAno, empresa.abertura || null);
+  const limite = mei.limite;
+  const descricaoCaixa =
+    caixa.fonte === "demo" ? "Banco em demonstração · contratos com dados reais" : caixa.fonte === "inter" ? "Mês atual" : "Banco Inter ainda não ligado · contratos com dados reais";
 
   const fone = empresa.telefone.replace(/\D/g, "");
   const eventos = [...agenda.eventos].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)).slice(0, 8);
@@ -193,19 +194,19 @@ export default async function NossaEmpresa() {
         <Cartao className="animate-surgir escala-3 xl:col-span-2">
           <CabecalhoCartao
             titulo="Resumo financeiro"
-            descricao={provedorDemo ? "Banco em demonstração · contratos com dados reais" : "Mês atual"}
+            descricao={descricaoCaixa}
             acao={<BotaoLink href="/financeiro" variante="fantasma" icone={ArrowRight} className="flex-row-reverse">Financeiro</BotaoLink>}
           />
           <div className="grid grid-cols-2 gap-3 p-5 sm:p-6 lg:grid-cols-4">
             <Numero rotulo="Entradas do mês" valor={brl(mes.entradas)} />
             <Numero rotulo="Saídas do mês" valor={brl(mes.saidas)} />
-            <Numero rotulo="Resultado" valor={brl(resultado)} detalhe={`Margem de ${pct(resultado / mes.entradas)}`} />
+            <Numero rotulo="Resultado" valor={brl(resultado)} detalhe={mes.entradas > 0 ? `Margem de ${pct(resultado / mes.entradas)}` : "Sem entradas no mês"} />
             <Numero rotulo="Recorrente contratado" valor={brl(resumo.receitaMensal)} detalhe={`${resumo.vigentes} contratos vigentes`} />
           </div>
           <div className="border-t border-areia px-5 py-4 sm:px-6">
             <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
               <span className="font-medium text-tinta">Teto do MEI</span>
-              <span className="numeros text-tinta-3">{brl(MEI.faturadoNoAno)} de {brl(limite)} · {pct(mei.uso)}</span>
+              <span className="numeros text-tinta-3">{brl(mei.faturado)} de {brl(limite)} · {pct(mei.uso)}</span>
             </div>
             <Medidor valor={mei.uso} rotulo="Uso do teto do MEI" tom={mei.nivel === "ok" ? "azul" : mei.nivel === "alerta" ? "alerta" : "risco"} marca={0.8} />
           </div>

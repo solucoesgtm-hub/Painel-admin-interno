@@ -448,7 +448,19 @@ export const MUSE_DEMO: RelatorioMuse[] = [
     item("Dica rápida: horário de pico no WhatsApp (exemplo)", { prioridade: "baixa", rascunho: "Seu WhatsApp recebe mais mensagens entre 11h e 13h? Esse é o horário em que mais clientes desistem de esperar." }),
   ], {}),
   rel("mu6", -1, "tarde", "email", "Nada novo.", [], {}, true),
-  rel("mu7", -1, "tarde", "redes", "Movimento normal à tarde.", [], { alcance: 820, curtidas: 41 }, true),
+  rel("mu7", -1, "tarde", "redes", "Movimento normal à tarde.", [], { alcance: 1310, curtidas: 74, comentarios: 6, seguidores_novos: 4 }, true),
+  // Envios anteriores, só para as tendências da demonstração terem pontos.
+  ...([
+    [-1, "manha", 1180, 70, 5, 3, 21.0, 2050, 33, 1.6, 0.64, 10, 4],
+    [-2, "tarde", 960, 52, 4, 2, 19.5, 1900, 30, 1.6, 0.65, 8, 2],
+    [-2, "manha", 1040, 61, 3, 5, 17.8, 1720, 24, 1.4, 0.74, 14, 5],
+    [-3, "tarde", 870, 44, 2, 1, 16.2, 1600, 21, 1.3, 0.77, 9, 3],
+    [-3, "manha", 790, 38, 2, 2, 15.0, 1450, 18, 1.2, 0.83, 11, 4],
+  ] as const).flatMap(([dia, turno, alcance, curtidas, comentarios, seguidores_novos, gasto, impressoes, cliques, ctr, cpc, recebidos, sem_resposta], i) => [
+    rel(`mh${i}r`, dia, turno, "redes", "Movimento normal.", [], { alcance, curtidas, comentarios, seguidores_novos }, true),
+    rel(`mh${i}a`, dia, turno, "anuncios", "Campanha rodando dentro da verba.", [], { gasto, impressoes, cliques, ctr, cpc }, true),
+    rel(`mh${i}e`, dia, turno, "email", "Caixa em dia.", [], { recebidos, sem_resposta, clientes: 1, editais: 0 }, true),
+  ]),
 ];
 
 export const POSTS_DEMO: import("../regras/muse").Post[] = [

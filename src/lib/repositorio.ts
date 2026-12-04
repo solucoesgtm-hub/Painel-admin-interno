@@ -1245,6 +1245,12 @@ export async function listarRelatoriosMuseDoTipo(tipo: TipoMuse, dias: number): 
   return (await consultasMuse()).listarRelatoriosDoTipo(tipo, dias);
 }
 
+/** Histórico recente (todos os tipos, só relatórios com métricas) para os gráficos de tendência. */
+export async function listarHistoricoMuse(dias: number): Promise<RelatorioMuse[]> {
+  if (modoDemo) return (memoria().muse ?? []).filter((r) => Object.keys(r.metricas).length > 0);
+  return (await consultasMuse()).listarHistorico(dias);
+}
+
 /* ---------------- Posts da Muse ---------------- */
 export async function listarPostsMuse(dias: number): Promise<Post[]> {
   if (modoDemo) return [...(memoria().posts ?? [])].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "") || b.criadoEm.localeCompare(a.criadoEm));

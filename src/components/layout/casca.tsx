@@ -158,13 +158,15 @@ function Topo({
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
-          <span
-            title={selo === "Demonstração" ? "Tudo em dados fictícios." : "Algumas telas ainda mostram dados fictícios."}
-            className="hidden items-center gap-1.5 rounded-full bg-alerta-suave px-3 py-1.5 text-xs font-medium text-alerta ring-1 ring-inset ring-alerta/20 2xl:inline-flex"
-          >
-            <FlaskConical aria-hidden className="size-3.5" />
-            {selo}
-          </span>
+          {selo && (
+            <span
+              title="Tudo em dados fictícios."
+              className="hidden items-center gap-1.5 rounded-full bg-alerta-suave px-3 py-1.5 text-xs font-medium text-alerta ring-1 ring-inset ring-alerta/20 2xl:inline-flex"
+            >
+              <FlaskConical aria-hidden className="size-3.5" />
+              {selo}
+            </span>
+          )}
           <button
             type="button"
             onClick={aoBuscar}

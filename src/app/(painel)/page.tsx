@@ -19,13 +19,13 @@ import { Anel } from "@/components/ui/anel";
 import { Avatar, CabecalhoCartao, Cartao, LinkIcone, cn, type Tom } from "@/components/ui/base";
 import { Contagem } from "@/components/ui/contagem";
 import { ResumoDia, type CompromissoResumo, type DiaResumo } from "@/components/resumo-dia";
-import { APROVACOES, EDITAIS, FATURAMENTO_MESES, MEI, MENSALIDADES, PERFIL_GTM } from "@/lib/demo/dados";
+import { lerCaixa, meiDoAno } from "@/lib/caixa";
+import { aprovacoesPendentes, certidoesGtm, editaisCadastrados, mensalidadesExemplo } from "@/lib/demonstracao";
 import { FUSO, brl, dataCurta, diasEntre, hojeISO, paraData, pct, relativo, somarDias } from "@/lib/formato";
 import { AGENDA_GTM } from "@/lib/regras/agenda";
-import { situacaoMensalidade } from "@/lib/regras/financeiro";
+import { mensalidadesDoMes, situacaoMensalidade } from "@/lib/regras/financeiro";
 import { ETAPAS, estaParado, type EtapaId } from "@/lib/regras/funil";
-import { limiteMei, situacaoMei } from "@/lib/regras/mei";
-import { listarEventos, listarLeads, listarSocios } from "@/lib/repositorio";
+import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 import { fotoDoSocio } from "@/lib/regras/avatar";
 import { BotaoTexto } from "@/components/ui/botao-link";
@@ -66,21 +66,31 @@ export default async function Inicio() {
   // Semana corrente, de segunda a domingo, para o resumo do dia.
   const segunda = somarDias(hoje, -((paraData(hoje).getUTCDay() + 6) % 7));
   const semana = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
-  const [leads, socios, agenda] = await Promise.all([listarLeads(), listarSocios(), listarEventos(semana[0]!, semana[6]!)]);
+  const [leads, socios, agenda, caixa, contratos, empresa] = await Promise.all([
+    listarLeads(),
+    listarSocios(),
+    listarEventos(semana[0]!, semana[6]!),
+    lerCaixa(hoje),
+    listarContratos(),
+    buscarEmpresa(),
+  ]);
+  // Mensalidades: dos contratos vigentes (na demonstração sem contratos, as de exemplo).
+  const doContrato = mensalidadesDoMes(contratos, hoje);
+  const mensalidades = doContrato.length ? doContrato : mensalidadesExemplo();
+  const aprovacoes = aprovacoesPendentes();
   const abertos = leads.filter((l) => l.etapa !== "perdido");
 
   // ---------- Prioridades do dia, da mais urgente para a menos ----------
   const atrasados = abertos.filter((l) => l.proximoPassoData < hoje);
   const paraHoje = abertos.filter((l) => l.proximoPassoData === hoje);
   const parados = leads.filter((l) => estaParado(l.etapa, l.etapaDesde));
-  const mensalidadesAtrasadas = MENSALIDADES.filter((m) => situacaoMensalidade(m.vencimento, m.pagoEm) === "atrasado");
-  const editaisUrgentes = EDITAIS.filter(
+  const mensalidadesAtrasadas = mensalidades.filter((m) => situacaoMensalidade(m.vencimento, m.pagoEm) === "atrasado");
+  const editaisUrgentes = editaisCadastrados().filter(
     (e) => ["em_analise", "aplicando"].includes(e.situacao) && diasEntre(hoje, e.prazo) >= 0 && diasEntre(hoje, e.prazo) <= 7,
   );
-  const certidoes = PERFIL_GTM.certidoes.filter((c) => diasEntre(hoje, c.validade) <= 15);
+  const certidoes = certidoesGtm().filter((c) => diasEntre(hoje, c.validade) <= 15);
   const ano = Number(hoje.slice(0, 4));
-  const limite = limiteMei(ano, new Date(`${MEI.abertura}T12:00:00`));
-  const mei = situacaoMei(MEI.faturadoNoAno, limite);
+  const mei = meiDoAno(ano, caixa.faturadoNoAno, empresa.abertura || null);
 
   const prioridades: Prioridade[] = [];
   if (atrasados.length)
@@ -101,10 +111,10 @@ export default async function Inicio() {
       titulo: d < 0 ? `${c.nome} vencida` : `${c.nome} vence ${relativo(c.validade)}`,
       detalhe: "Renove antes de enviar qualquer edital.", acao: "Ver" });
   }
-  if (APROVACOES.length)
+  if (aprovacoes.length)
     prioridades.push({ id: "aprovacoes", tom: "info", icone: Inbox, href: "/automacao",
-      titulo: `${APROVACOES.length} aprovaç${APROVACOES.length > 1 ? "ões" : "ão"} esperando um sócio`,
-      detalhe: APROVACOES.slice(0, 2).map((a) => a.titulo.split(" — ")[0]).join(" · "), acao: "Revisar" });
+      titulo: `${aprovacoes.length} aprovaç${aprovacoes.length > 1 ? "ões" : "ão"} esperando um sócio`,
+      detalhe: aprovacoes.slice(0, 2).map((a) => a.titulo.split(" — ")[0]).join(" · "), acao: "Revisar" });
   if (paraHoje.length)
     prioridades.push({ id: "hoje", tom: "info", icone: CalendarClock, href: "/leads",
       titulo: `${paraHoje.length} passo${paraHoje.length > 1 ? "s" : ""} para hoje`, detalhe: nomes(paraHoje), acao: "Ver" });
@@ -117,10 +127,12 @@ export default async function Inicio() {
       titulo: `Teto do MEI em ${pct(mei.uso)}`, detalhe: `Restam ${brl(mei.restante)} no ano. Planeje a migração para ME.`, acao: "Ver" });
 
   // ---------- Caixa ----------
-  const mesAtual = FATURAMENTO_MESES.at(-1)!;
-  const mesAnterior = FATURAMENTO_MESES.at(-2)!;
-  const variacao = (mesAtual.entradas - mesAnterior.entradas) / mesAnterior.entradas;
-  const recorrente = MENSALIDADES.reduce((a, m) => a + m.valor, 0);
+  const mesAtual = caixa.serie.at(-1)!;
+  const mesAnterior = caixa.serie.at(-2)!;
+  // Sem entradas no mês anterior não há base de comparação.
+  const variacao = mesAnterior.entradas > 0 ? (mesAtual.entradas - mesAnterior.entradas) / mesAnterior.entradas : null;
+  const recorrente = mensalidades.reduce((a, m) => a + m.valor, 0);
+  const semBanco = caixa.fonte === "desligado" || caixa.fonte === "erro";
 
   // ---------- Funil ----------
   const etapasFunil = ETAPAS.filter((e) => e.id !== "perdido").map((e) => {
@@ -237,11 +249,19 @@ export default async function Inicio() {
           </div>
           <p className="relative mt-5 text-[36px] font-semibold sm:text-[40px] leading-none tracking-[-0.03em]"><Contagem valor={mesAtual.entradas} formato="brl" /></p>
           <p className="relative mt-2 text-sm text-nevoa">
-            entradas ·{" "}
-            <span className={variacao >= 0 ? "text-[#5fd39a]" : "text-[#ff8f7a]"}>
-              {variacao >= 0 ? "▲" : "▼"} {pct(Math.abs(variacao))}
-            </span>{" "}
-            vs. mês anterior
+            {semBanco ? (
+              "entradas · aparecem quando o Banco Inter for ligado"
+            ) : variacao === null ? (
+              "entradas · sem mês anterior para comparar"
+            ) : (
+              <>
+                entradas ·{" "}
+                <span className={variacao >= 0 ? "text-[#5fd39a]" : "text-[#ff8f7a]"}>
+                  {variacao >= 0 ? "▲" : "▼"} {pct(Math.abs(variacao))}
+                </span>{" "}
+                vs. mês anterior
+              </>
+            )}
           </p>
           <dl className="relative mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5 text-sm">
             <div>
@@ -267,7 +287,7 @@ export default async function Inicio() {
 
         {/* ---------- Entradas por período ---------- */}
         <Cartao className="animate-surgir escala-2 xl:col-span-2">
-          <PainelEntradas dados={FATURAMENTO_MESES} titulo="Entradas e saídas" />
+          <PainelEntradas dados={caixa.serie} titulo="Entradas e saídas" />
         </Cartao>
 
         {/* ---------- Sua semana ---------- */}

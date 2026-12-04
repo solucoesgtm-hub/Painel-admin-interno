@@ -194,7 +194,9 @@ export function Conversa({
   const sobra = TAMANHO_MAX_MENSAGEM - texto.length;
 
   return (
-    <Cartao className="animate-surgir flex h-[calc(100dvh-13.5rem)] min-h-[420px] flex-col overflow-hidden lg:h-[calc(100dvh-14rem)] xl:h-[calc(100dvh-10.5rem)]">
+    // No celular o topo e o dock crescem com as áreas seguras (relógio e barra de gestos do iPhone):
+    // descontá-las mantém o campo de mensagem acima do dock.
+    <Cartao className="animate-surgir flex h-[calc(100dvh-13.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[360px] flex-col overflow-hidden lg:h-[calc(100dvh-14rem)] xl:h-[calc(100dvh-10.5rem)]">
       <header className="flex items-center gap-3 border-b border-areia px-4 py-3 sm:px-6">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-azul-suave text-azul-escuro">
           <MessagesSquare aria-hidden className="size-5" />

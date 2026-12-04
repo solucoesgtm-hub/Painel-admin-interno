@@ -368,10 +368,12 @@ export function MenuConta({
             <p className="truncate text-sm font-semibold text-tinta">{usuario.nome}</p>
             <p className="truncate text-xs text-tinta-3">{usuario.demo ? "Modo demonstração" : usuario.email}</p>
             <p className="mt-2 text-xs text-tinta-3 first-letter:uppercase">{data}</p>
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-alerta-suave px-2.5 py-1 text-xs font-medium text-alerta">
-              <span aria-hidden className="size-1.5 rounded-full bg-alerta" />
-              {selo}
-            </p>
+            {selo && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-alerta-suave px-2.5 py-1 text-xs font-medium text-alerta">
+                <span aria-hidden className="size-1.5 rounded-full bg-alerta" />
+                {selo}
+              </p>
+            )}
           </div>
           <div className="border-t border-areia pt-1">
             <LinhaNotificacoes chavePublica={chavePush} />

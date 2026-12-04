@@ -3,7 +3,7 @@
 // O texto das cláusulas vem sempre do modelo fixo (src/lib/regras/contrato-documento.ts).
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { PRODUTOS } from "@/lib/demo/dados";
+import { catalogoProdutos } from "@/lib/demonstracao";
 import { gerarEstruturado, iaConfigurada, modeloRapido } from "@/lib/ia/claude";
 import { liberarIa } from "@/lib/ia/estado";
 import { escopoPadrao, esquemaDocumento, esquemaEscopoIa, montarContrato } from "@/lib/regras/contrato-documento";
@@ -25,7 +25,7 @@ export async function acaoSugerirEscopo(entrada: unknown): Promise<{ ok: true; e
   const r = z.object({ produto: z.string().trim().min(2).max(120), cliente: z.string().trim().max(160), observacoes: z.string().trim().max(1000) }).safeParse(entrada);
   if (!r.success) return { ok: false, mensagem: "Informe o serviço antes de pedir o escopo." };
   const { produto, cliente, observacoes } = r.data;
-  const catalogo = PRODUTOS.find((p) => p.nome.toLowerCase() === produto.toLowerCase());
+  const catalogo = catalogoProdutos().find((p) => p.nome.toLowerCase() === produto.toLowerCase());
   const padrao = escopoPadrao(produto, catalogo?.descricao);
 
   if (!iaConfigurada()) return { ok: true, escopo: padrao, fonte: "modelo", aviso: "IA desligada: escopo padrão do modelo. Ligue a IA em Conexões para um escopo sob medida." };

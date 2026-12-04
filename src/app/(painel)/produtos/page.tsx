@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Package, Users } from "lucide-react";
-import { CabecalhoPagina, Cartao } from "@/components/ui/base";
-import { PRODUTOS } from "@/lib/demo/dados";
+import { CabecalhoPagina, Cartao, EstadoVazio } from "@/components/ui/base";
+import { catalogoProdutos } from "@/lib/demonstracao";
 import { brl } from "@/lib/formato";
 import { exigirSocio } from "@/lib/sessao";
 
@@ -9,11 +9,17 @@ export const metadata: Metadata = { title: "Produtos" };
 
 export default async function Produtos() {
   await exigirSocio();
+  const PRODUTOS = catalogoProdutos();
   const receita = PRODUTOS.reduce((a, p) => a + p.mensalidade * p.clientesAtivos, 0);
   return (
     <>
       <CabecalhoPagina titulo="Produtos"
-        descricao={`Catálogo do que a GTM vende. Receita recorrente do catálogo: ${brl(receita)} por mês.`} />
+        descricao={PRODUTOS.length ? `Catálogo do que a GTM vende. Receita recorrente do catálogo: ${brl(receita)} por mês.` : "Catálogo do que a GTM vende."} />
+      {PRODUTOS.length === 0 && (
+        <Cartao>
+          <EstadoVazio icone={Package} titulo="Catálogo ainda vazio" texto="Os produtos da GTM, com valores de implantação e mensalidade, aparecem aqui quando o catálogo for cadastrado." />
+        </Cartao>
+      )}
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {PRODUTOS.map((p, i) => (
           <li key={p.id} className={`animate-surgir escala-${i + 1}`}>

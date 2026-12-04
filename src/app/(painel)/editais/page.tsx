@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, FileUp, Link2, Radar, ShieldCheck } from "lucide-react";
-import { Botao, CabecalhoCartao, CabecalhoPagina, Cartao, Etiqueta, Tabela, Td, Th, Tr } from "@/components/ui/base";
+import { FileSearch, FileUp, Link2, Radar, ShieldCheck } from "lucide-react";
+import { Botao, CabecalhoCartao, CabecalhoPagina, Cartao, EstadoVazio, Etiqueta, Tabela, Td, Th, Tr } from "@/components/ui/base";
 import { EtiquetaVereditoEdital, SITUACAO_EDITAL } from "./comum";
-import { EDITAIS, PERFIL_GTM } from "@/lib/demo/dados";
+import { certidoesGtm, editaisCadastrados } from "@/lib/demonstracao";
 import { brl, data, diasEntre, hojeISO } from "@/lib/formato";
 import { vereditoEdital } from "@/lib/regras/editais";
+import { buscarEmpresa, modoDemo } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 
 export const metadata: Metadata = { title: "Editais" };
@@ -13,7 +14,11 @@ export const metadata: Metadata = { title: "Editais" };
 export default async function Editais() {
   await exigirSocio();
   const hoje = hojeISO();
-  const ordenados = [...EDITAIS].sort((a, b) => a.prazo.localeCompare(b.prazo));
+  const empresa = await buscarEmpresa();
+  const editais = editaisCadastrados();
+  const certidoes = certidoesGtm();
+  const ordenados = [...editais].sort((a, b) => a.prazo.localeCompare(b.prazo));
+  const vazio = (v: string) => v || "Não cadastrado";
 
   return (
     <>
@@ -26,7 +31,10 @@ export default async function Editais() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_320px]">
         <Cartao className="animate-surgir">
-          <CabecalhoCartao titulo="Editais" descricao={`${EDITAIS.length} na lista · ordenados pelo prazo`} />
+          <CabecalhoCartao titulo="Editais" descricao={editais.length ? `${editais.length} na lista · ordenados pelo prazo` : "Nenhum edital na triagem"} />
+          {editais.length === 0 ? (
+            <EstadoVazio icone={FileSearch} titulo="Nenhum edital ainda" texto="Os editais aparecem aqui quando a leitura por link ou PDF e o radar semanal forem ligados." />
+          ) : (
           <Tabela rotulo="Lista de editais">
             <thead><tr><Th>Edital</Th><Th>Situação</Th><Th>Veredito</Th><Th>Prazo</Th><Th className="text-right">Valor</Th></tr></thead>
             <tbody>
@@ -51,22 +59,26 @@ export default async function Editais() {
               })}
             </tbody>
           </Tabela>
+          )}
         </Cartao>
 
         <div className="space-y-4">
           <Cartao className="animate-surgir escala-2">
-            <CabecalhoCartao titulo="Perfil GTM" descricao="Base da comparação de requisitos" />
+            <CabecalhoCartao titulo="Perfil GTM" descricao="Base da comparação de requisitos · vem de Nossa empresa" />
             <dl className="space-y-3 p-5 text-sm">
-              <div><dt className="text-xs text-tinta-3">Tipo de empresa</dt><dd>{PERFIL_GTM.tipo}</dd></div>
+              <div><dt className="text-xs text-tinta-3">Atividade principal</dt><dd>{vazio(empresa.atividadePrincipal)}</dd></div>
               <div className="flex gap-6">
-                <div><dt className="text-xs text-tinta-3">Abertura</dt><dd>{data(PERFIL_GTM.abertura)}</dd></div>
-                <div><dt className="text-xs text-tinta-3">Município</dt><dd>{PERFIL_GTM.municipio}</dd></div>
+                <div><dt className="text-xs text-tinta-3">Abertura</dt><dd>{empresa.abertura ? data(empresa.abertura) : "Não cadastrada"}</dd></div>
+                <div><dt className="text-xs text-tinta-3">Município</dt><dd>{vazio(empresa.municipio)}</dd></div>
               </div>
               <div>
                 <dt className="mb-1.5 text-xs text-tinta-3">Certidões</dt>
                 <dd>
+                  {certidoes.length === 0 ? (
+                    <p className="text-[13px] text-tinta-3">Nenhuma certidão cadastrada ainda.</p>
+                  ) : (
                   <ul className="space-y-1.5">
-                    {PERFIL_GTM.certidoes.map((c) => {
+                    {certidoes.map((c) => {
                       const dias = diasEntre(hoje, c.validade);
                       return (
                         <li key={c.nome} className="flex items-center justify-between gap-2">
@@ -76,14 +88,15 @@ export default async function Editais() {
                       );
                     })}
                   </ul>
+                  )}
                 </dd>
               </div>
             </dl>
           </Cartao>
           <Cartao className="animate-surgir escala-3 p-5">
             <p className="flex items-center gap-2 text-sm font-semibold"><Radar aria-hidden className="size-4 text-azul-escuro" />Radar semanal</p>
-            <p className="mt-1 text-sm text-tinta-3">Verifica a lista de páginas de editais toda segunda às 06:00 e envia os novos para a Caixa de aprovações.</p>
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-tinta-2"><CalendarClock aria-hidden className="size-3.5" />Última execução há 2 dias · 2 novos</p>
+            <p className="mt-1 text-sm text-tinta-3">Vai verificar a lista de páginas de editais toda segunda às 06:00 e enviar os novos para a Caixa de aprovações.</p>
+            <p className="mt-3 text-xs text-tinta-2">{modoDemo ? "Demonstração: última execução há 2 dias · 2 novos" : "Ainda não ligado."}</p>
           </Cartao>
           <p className="flex gap-2 px-1 text-xs text-tinta-3"><ShieldCheck aria-hidden className="size-4 shrink-0 text-ok" />A leitura com IA nunca envia nada ao órgão: toda inscrição é feita por um sócio.</p>
         </div>

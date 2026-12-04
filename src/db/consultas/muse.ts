@@ -51,6 +51,16 @@ export async function listarRelatoriosDoTipo(tipo: TipoMuse, dias: number) {
   return r.rows.map(paraRelatorio);
 }
 
+/** Relatórios com métricas dos últimos dias (todos os tipos), para tendências e comparação com o envio anterior. */
+export async function listarHistorico(dias: number) {
+  const r = await db.execute<LinhaRelatorio>(sql`
+    SELECT ${COLUNAS_RELATORIO} FROM muse_relatorios
+     WHERE metricas <> '{}'::jsonb AND data >= (now() AT TIME ZONE 'America/Sao_Paulo')::date - ${dias}::int
+     ORDER BY data DESC, turno DESC
+     LIMIT 300`);
+  return r.rows.map(paraRelatorio);
+}
+
 function paraRelatorio(l: LinhaRelatorio) {
   return {
     id: l.id,

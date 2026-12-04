@@ -11,7 +11,7 @@ import {
   EstadoVazio,
   Medidor,
 } from "@/components/ui/base";
-import { MENSALIDADES } from "@/lib/demo/dados";
+import { mensalidadesExemplo } from "@/lib/demonstracao";
 import { estadoContrato } from "@/lib/regras/empresa";
 import { EtiquetaContrato } from "../../contratos/gestao";
 import { brl, data, dataCurta, relativo } from "@/lib/formato";
@@ -49,7 +49,7 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
   const projetos = (await listarProjetos()).filter((p) => p.leadId === l.id || p.cliente === base);
   const lembretesProjetos = await listarLembretes(projetos.map((p) => p.id));
   const contratos = todosContratos.filter((c) => c.leadId === l.id || c.cliente === base);
-  const pagamentos = MENSALIDADES.filter((m) => m.cliente === base);
+  const pagamentos = mensalidadesExemplo().filter((m) => m.cliente === base);
 
   return (
     <>

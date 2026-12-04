@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   chaveSugestao,
+  contarPrioridades,
+  itensUrgentes,
+  serieMetricas,
+  textoVariacao,
+  variacaoMetrica,
   contarPorCategoria,
   escolherEdicao,
   esquemaAprovarPost,
@@ -93,5 +98,51 @@ describe("muse", () => {
     expect(esquemaEdicao.safeParse({ data: "2026-12-04", turno: "manha" }).success).toBe(true);
     expect(esquemaEdicao.safeParse({ data: "04/12/2026", turno: "manha" }).success).toBe(false);
     expect(esquemaEdicao.safeParse({ data: "2026-12-04", turno: "noite" }).success).toBe(false);
+  });
+});
+
+describe("muse — painel visual", () => {
+  const rel = (data: string, turno: "manha" | "tarde", metricas: Record<string, number>) => ({ data, turno, metricas });
+
+  it("serieMetricas ordena do mais antigo ao atual, corta no envio escolhido e ignora vazios", () => {
+    const s = serieMetricas(
+      [rel("2026-12-03", "tarde", { alcance: 900 }), rel("2026-12-04", "manha", { alcance: 1200 }), rel("2026-12-03", "manha", { alcance: 700 }), rel("2026-12-04", "tarde", { alcance: 1500 }), rel("2026-12-02", "tarde", {})],
+      { data: "2026-12-04", turno: "manha" },
+    );
+    expect(s.map((p) => p.metricas.alcance)).toEqual([700, 900, 1200]);
+    expect(s[0]!.rotulo).toBe("03/12 manhã");
+  });
+
+  it("serieMetricas respeita o limite de envios", () => {
+    const lista = Array.from({ length: 6 }, (_, i) => rel(`2026-12-0${i + 1}`, "manha", { alcance: i }));
+    expect(serieMetricas(lista, { data: "2026-12-06", turno: "manha" }, 3).map((p) => p.metricas.alcance)).toEqual([3, 4, 5]);
+  });
+
+  it("variacaoMetrica diz se a mudança é boa, ruim ou neutra", () => {
+    expect(variacaoMetrica("alcance", 1200, 1000)).toMatchObject({ pct: 20, sentido: "melhor" });
+    expect(variacaoMetrica("cpc", 0.6, 0.5)).toMatchObject({ pct: 20, sentido: "pior" });
+    expect(variacaoMetrica("sem_resposta", 1, 3)).toMatchObject({ sentido: "melhor" });
+    expect(variacaoMetrica("gasto", 20, 10)).toMatchObject({ sentido: "neutro" });
+    expect(variacaoMetrica("alcance", 5, 5)).toMatchObject({ sentido: "igual" });
+    expect(variacaoMetrica("alcance", 5, undefined)).toBeNull();
+    expect(variacaoMetrica("cliques", 4, 0)).toMatchObject({ pct: null, sentido: "melhor" });
+  });
+
+  it("textoVariacao usa porcentagem ou diferença absoluta", () => {
+    expect(textoVariacao("alcance", variacaoMetrica("alcance", 1180, 1000)!)).toBe("+18%");
+    expect(textoVariacao("cliques", variacaoMetrica("cliques", 4, 0)!)).toBe("+4");
+    expect(textoVariacao("gasto", variacaoMetrica("gasto", 10, 12)!)).toBe("−17%");
+    expect(textoVariacao("alcance", variacaoMetrica("alcance", 3, 3)!)).toBe("igual");
+  });
+
+  it("contarPrioridades e itensUrgentes", () => {
+    const it = (prioridade: "alta" | "media" | "baixa" | null, titulo = "x") => ({ titulo, categoria: null, prioridade, resumo: null, link: null, quando: null, status: null, rascunho: null, metricas: null });
+    expect(contarPrioridades([it("alta"), it("alta"), it("baixa"), it(null)])).toEqual({ alta: 2, media: 0, baixa: 1, sem: 1 });
+    const base = { id: "1", data: "2026-12-04", turno: "manha" as const, resumo: "", metricas: {}, lido: false, lidoPor: null, atualizadoEm: "" };
+    const u = itensUrgentes([
+      { ...base, tipo: "anuncios", itens: [it("alta", "campanha")] },
+      { ...base, tipo: "email", itens: [it("media"), it("alta", "orçamento")] },
+    ]);
+    expect(u.map((x) => `${x.tipo}:${x.item.titulo}`)).toEqual(["email:orçamento", "anuncios:campanha"]);
   });
 });

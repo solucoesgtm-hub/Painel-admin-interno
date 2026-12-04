@@ -18,68 +18,53 @@ import {
   Th,
   Tr,
 } from "@/components/ui/base";
-import { lerBanco } from "@/lib/conexoes/banco";
-import { FATURAMENTO_MESES, MEI, MENSALIDADES } from "@/lib/demo/dados";
+import { lerCaixa, meiDoAno } from "@/lib/caixa";
+import { mensalidadesExemplo } from "@/lib/demonstracao";
 import { brl, data, dataHora, hojeISO, pct } from "@/lib/formato";
 import {
   categoriaSaida,
   conciliar,
   dividirEntreSocios,
   mensalidadesDoMes,
-  serieMensal,
   situacaoMensalidade,
   type LancamentoBanco,
 } from "@/lib/regras/financeiro";
-import { limiteMei, situacaoMei } from "@/lib/regras/mei";
-import { listarContratos, listarSocios } from "@/lib/repositorio";
+import { buscarEmpresa, listarContratos, listarSocios } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 import { fotoDoSocio } from "@/lib/regras/avatar";
 
 export const metadata: Metadata = { title: "Financeiro" };
-
-/** Primeiro dia do mês, `meses` meses antes do mês de `hoje`. */
-function inicioDoMesAntes(hoje: string, meses: number) {
-  const [a, m] = hoje.slice(0, 7).split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(a, m - 1 - meses, 1)).toISOString().slice(0, 10);
-}
 
 export default async function Financeiro() {
   await exigirSocio();
   const hoje = hojeISO();
   const mesAtual = hoje.slice(0, 7);
   const ano = hoje.slice(0, 4);
-  // 12 meses (cobre o gráfico de 12 meses e o faturamento do ano para o MEI).
-  const de = inicioDoMesAntes(hoje, 11);
 
-  const [banco, contratos, socios] = await Promise.all([
-    lerBanco(de, hoje).catch((e: unknown) => ({ erro: e instanceof Error ? e.message : "Não foi possível ler o banco." })),
-    listarContratos(),
-    listarSocios(),
-  ]);
-  const erroBanco = "erro" in banco ? banco.erro : null;
-  const real = !("erro" in banco) && banco.tipo === "inter";
-  const extrato: LancamentoBanco[] = "erro" in banco ? [] : banco.extrato;
-  const saldo = "erro" in banco ? null : banco.saldo;
+  const [caixa, contratos, socios, empresa] = await Promise.all([lerCaixa(hoje), listarContratos(), listarSocios(), buscarEmpresa()]);
+  const erroBanco = caixa.erro;
+  const real = caixa.fonte === "inter";
+  const extrato: LancamentoBanco[] = caixa.extrato;
+  const saldo = caixa.saldo;
 
-  // Mensalidades: dos contratos vigentes; sem nenhum, a demonstração mostra as de exemplo.
+  // Mensalidades: dos contratos vigentes; sem nenhum, só a demonstração mostra as de exemplo.
   const doContrato = mensalidadesDoMes(contratos, hoje);
-  const cobrancasBase = doContrato.length || real ? doContrato : MENSALIDADES.filter((m) => m.vencimento.startsWith(mesAtual) || !m.pagoEm);
+  const exemplo = doContrato.length ? [] : mensalidadesExemplo();
+  const cobrancasBase = exemplo.length ? exemplo.filter((m) => m.vencimento.startsWith(mesAtual) || !m.pagoEm) : doContrato;
   const doMes = extrato.filter((l) => l.data.startsWith(mesAtual));
   const { lancamentos, cobrancas } = conciliar(
     doMes.map((l) => (l.tipo === "saida" ? { ...l, categoria: l.categoria ?? categoriaSaida(l.descricao) } : l)),
     cobrancasBase,
   );
 
-  // Números do mês: do extrato quando o Inter está ligado; na demonstração, a série de exemplo.
-  const serie = real ? serieMensal(extrato, 12, hoje).map(({ mes, entradas, saidas }) => ({ mes, entradas, saidas })) : FATURAMENTO_MESES;
+  // Números do mês: do extrato do banco (zerados enquanto o Inter não estiver ligado).
+  const serie = caixa.serie;
   const mes = serie.at(-1)!;
   const resultado = mes.entradas - mes.saidas;
   const partes = dividirEntreSocios(Math.max(0, resultado), Math.max(1, socios.length));
-  const faturadoNoAno = real
-    ? extrato.filter((l) => l.tipo === "entrada" && l.data.startsWith(ano)).reduce((s, l) => s + l.valor, 0)
-    : MEI.faturadoNoAno;
-  const limite = limiteMei(Number(ano), new Date(`${MEI.abertura}T12:00:00`));
-  const mei = situacaoMei(faturadoNoAno, limite);
+  const faturadoNoAno = caixa.faturadoNoAno;
+  const mei = meiDoAno(Number(ano), faturadoNoAno, empresa.abertura || null);
+  const limite = mei.limite;
 
   const entradas = lancamentos.filter((l) => l.tipo === "entrada");
   const pendentes = entradas.filter((l) => !l.conciliadoCom);
@@ -103,9 +88,14 @@ export default async function Financeiro() {
         }
       />
 
-      {!real && !erroBanco && (
+      {caixa.fonte === "demo" && (
         <Aviso tom="info" titulo="Banco em demonstração" className="mb-4">
           Saldo e extrato são fictícios. Para ler o Banco Inter (somente leitura), cadastre as chaves e confira em Conexões.
+        </Aviso>
+      )}
+      {caixa.fonte === "desligado" && (
+        <Aviso tom="info" titulo="Banco Inter ainda não ligado" className="mb-4">
+          Saldo, extrato, entradas e saídas aparecem aqui quando a leitura do Inter (somente leitura) for ligada em Conexões. Até lá, os números ficam zerados.
         </Aviso>
       )}
       {erroBanco && (
@@ -122,7 +112,7 @@ export default async function Financeiro() {
           valor={saldo ? <Contagem valor={saldo.disponivel} formato="brl" /> : "—"}
           icone={Landmark}
           tom="azul"
-          detalhe={saldo ? `${real ? "Banco Inter" : "Demonstração"} · ${dataHora(saldo.consultadoEm)}` : "Sem leitura do banco"}
+          detalhe={saldo ? `${real ? "Banco Inter" : "Demonstração"} · ${dataHora(saldo.consultadoEm)}` : caixa.fonte === "desligado" ? "Banco ainda não ligado" : "Sem leitura do banco"}
         />
         <Metrica className="animate-surgir escala-2" rotulo="Entradas do mês" valor={<Contagem valor={mes.entradas} formato="brl" />} icone={ArrowDownLeft} tom="ok" detalhe={`${entradas.length} recebimento(s) no extrato`} />
         <Metrica className="animate-surgir escala-3" rotulo="Saídas do mês" valor={<Contagem valor={mes.saidas} formato="brl" />} icone={ArrowUpRight} tom="risco" detalhe={porCategoria[0] ? `Maior gasto: ${porCategoria[0][0]}` : "Sem saídas no extrato"} />
@@ -177,9 +167,9 @@ export default async function Financeiro() {
             descricao={
               doContrato.length
                 ? `${cobrancas.length} dos contratos vigentes · ${brl(aReceber.reduce((s, c) => s + c.valor, 0))} a receber`
-                : real
-                  ? "Nenhum contrato vigente com mensalidade"
-                  : "Exemplo · cadastre contratos vigentes em Contratos"
+                : exemplo.length
+                  ? "Exemplo · cadastre contratos vigentes em Contratos"
+                  : "Nenhum contrato vigente com mensalidade"
             }
           />
           {cobrancas.length === 0 ? (

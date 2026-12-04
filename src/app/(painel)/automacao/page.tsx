@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { KeyRound } from "lucide-react";
-import { CabecalhoCartao, CabecalhoPagina, Cartao, Etiqueta, Medidor, Tabela, Td, Th, Tr } from "@/components/ui/base";
-import { AGENTES, APROVACOES } from "@/lib/demo/dados";
+import { Bot } from "lucide-react";
+import { CabecalhoCartao, CabecalhoPagina, Cartao, EstadoVazio, Etiqueta, Medidor, Tabela, Td, Th, Tr } from "@/components/ui/base";
+import { agentesAutomacao, aprovacoesPendentes } from "@/lib/demonstracao";
 import { brl, dataHora } from "@/lib/formato";
 import { exigirSocio } from "@/lib/sessao";
 import { CaixaAprovacoes } from "./caixa";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Automação" };
 
 export default async function Automacao() {
   const socio = await exigirSocio();
+  const AGENTES = agentesAutomacao();
   const custoTotal = AGENTES.reduce((a, g) => a + g.custoMes, 0);
   const tetoTotal = AGENTES.reduce((a, g) => a + g.teto, 0);
   return (
@@ -17,10 +19,13 @@ export default async function Automacao() {
       <CabecalhoPagina titulo="Automação"
         descricao="Ações preparadas por agentes esperam um sócio aprovar, editar ou recusar. Nada sai do sistema sem decisão humana." />
 
-      <CaixaAprovacoes iniciais={APROVACOES} socioNome={socio.nome} />
+      <CaixaAprovacoes iniciais={aprovacoesPendentes()} socioNome={socio.nome} />
 
       <Cartao className="mt-4 animate-surgir escala-3">
-        <CabecalhoCartao titulo="Painel de agentes" descricao={`Custo de IA no mês: ${brl(custoTotal)} de ${brl(tetoTotal)}`} />
+        <CabecalhoCartao titulo="Painel de agentes" descricao={AGENTES.length ? `Custo de IA no mês: ${brl(custoTotal)} de ${brl(tetoTotal)}` : "Nenhum agente ligado ainda"} />
+        {AGENTES.length === 0 ? (
+          <EstadoVazio icone={Bot} titulo="Nenhum agente ligado" texto="Os agentes aparecem aqui quando a integração com o n8n estiver ligada." />
+        ) : (
         <Tabela rotulo="Agentes">
           <thead><tr><Th>Agente</Th><Th>Situação</Th><Th>Gatilho</Th><Th>Última execução</Th><Th>Custo × teto</Th></tr></thead>
           <tbody>
@@ -41,6 +46,7 @@ export default async function Automacao() {
             })}
           </tbody>
         </Tabela>
+        )}
       </Cartao>
 
       <Cartao className="mt-4 p-5">

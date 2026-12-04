@@ -21,8 +21,9 @@ const BASE = { producao: "https://cdpj.partners.bancointer.com.br", sandbox: "ht
 export type Saldo = { disponivel: number; consultadoEm: string };
 
 export interface ProvedorBancario {
-  readonly tipo: "inter" | "demo";
-  saldo(): Promise<Saldo>;
+  /** "desligado": painel em produção sem o Inter configurado; saldo e extrato ficam vazios. */
+  readonly tipo: "inter" | "demo" | "desligado";
+  saldo(): Promise<Saldo | null>;
   /** Lançamentos entre duas datas "AAAA-MM-DD", inclusive. */
   extrato(de: string, ate: string): Promise<Lancamento[]>;
   testar(): Promise<Teste>;
@@ -42,6 +43,23 @@ const demo: ProvedorBancario = {
     return { ok: true, detalhe: "Demonstração: saldo e extrato fictícios." };
   },
 };
+
+/* ---------------- Sem banco ligado (produção) ---------------- */
+const desligado: ProvedorBancario = {
+  tipo: "desligado",
+  async saldo() {
+    return null;
+  },
+  async extrato() {
+    return [];
+  },
+  async testar() {
+    return { ok: false, detalhe: "Banco Inter ainda não ligado: saldo e extrato ficam vazios até cadastrar as chaves." };
+  },
+};
+
+/** Fora da demonstração (com banco de dados), nunca mostra extrato fictício. */
+const semInter = () => (process.env.DATABASE_URL ? desligado : demo);
 
 /* ---------------- Banco Inter ---------------- */
 type VarsInter = Record<(typeof VARIAVEIS_INTER)[number], string>;
@@ -107,7 +125,7 @@ function inter(v: VarsInter): ProvedorBancario {
       try {
         const s = await this.saldo();
         const ambiente = base === BASE.sandbox ? "sandbox" : "produção";
-        return { ok: true, detalhe: `Conectado ao Inter (${ambiente}). Saldo lido com sucesso${s.disponivel >= 0 ? "" : " (negativo)"}.` };
+        return { ok: true, detalhe: `Conectado ao Inter (${ambiente}). Saldo lido com sucesso${s && s.disponivel < 0 ? " (negativo)" : ""}.` };
       } catch (e) {
         return { ok: false, detalhe: mensagemDeErro(e, "Não foi possível falar com o Inter.") };
       }
@@ -121,11 +139,11 @@ export function configuracaoBancaria(): { escolhido: "inter" | "demo"; faltando:
   return { escolhido, faltando: escolhido === "inter" ? lerVariaveis(VARIAVEIS_INTER).faltando : [] };
 }
 
-/** Provedor em uso: o Inter com PROVEDOR_BANCARIO=inter e todas as variáveis; senão, a demonstração. */
+/** Provedor em uso: o Inter com PROVEDOR_BANCARIO=inter e todas as variáveis; senão, vazio (ou a demonstração). */
 export function provedorBancario(): ProvedorBancario {
-  if (process.env.PROVEDOR_BANCARIO?.trim() !== "inter") return demo;
+  if (process.env.PROVEDOR_BANCARIO?.trim() !== "inter") return semInter();
   const { valores } = lerVariaveis(VARIAVEIS_INTER);
-  if (!valores) return demo;
+  if (!valores) return semInter();
   try {
     return inter(valores);
   } catch (e) {
@@ -161,7 +179,7 @@ const somarDiasISO = (iso: string, dias: number) => {
 };
 
 /** Saldo e extrato de um período, em janelas de até 90 dias, com cache de 5 minutos. */
-export async function lerBanco(de: string, ate: string): Promise<{ tipo: ProvedorBancario["tipo"]; saldo: Saldo; extrato: Lancamento[] }> {
+export async function lerBanco(de: string, ate: string): Promise<{ tipo: ProvedorBancario["tipo"]; saldo: Saldo | null; extrato: Lancamento[] }> {
   const p = provedorBancario();
   return comCache(`${p.tipo}:${de}:${ate}`, async () => {
     const janelas: [string, string][] = [];

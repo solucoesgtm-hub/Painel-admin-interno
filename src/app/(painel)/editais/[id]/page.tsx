@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpenText, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
 import { Aviso, CabecalhoCartao, Cartao, Etiqueta } from "@/components/ui/base";
-import { EDITAIS } from "@/lib/demo/dados";
+import { editaisCadastrados } from "@/lib/demonstracao";
 import { brl, data } from "@/lib/formato";
 import { normalizarMarcacao, vereditoEdital } from "@/lib/regras/editais";
 import { exigirSocio } from "@/lib/sessao";
@@ -17,14 +17,14 @@ const MARCACAO = {
 // Título da aba: número do edital (sem consultar nada além dos dados já carregados).
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const e = EDITAIS.find((x) => x.id === id);
+  const e = editaisCadastrados().find((x) => x.id === id);
   return { title: e ? `Edital ${e.numero}` : "Edital" };
 }
 
 export default async function FichaEdital({ params }: { params: Promise<{ id: string }> }) {
   await exigirSocio();
   const { id } = await params;
-  const e = EDITAIS.find((x) => x.id === id);
+  const e = editaisCadastrados().find((x) => x.id === id);
   if (!e) notFound();
   const v = vereditoEdital(e.requisitos);
 

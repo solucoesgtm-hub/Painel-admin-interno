@@ -75,6 +75,8 @@ const NOME_METRICA: Record<string, string> = {
 };
 const METRICAS_EM_REAIS = new Set(["gasto", "cpc", "cpm", "custo_por_resultado", "verba_diaria"]);
 
+export const metricaEmReais = (chave: string) => METRICAS_EM_REAIS.has(chave);
+
 /** Nome da métrica em pt-BR; nomes fora da lista padrão viram "Nome com espaços". */
 export function nomeMetrica(chave: string): string {
   const conhecido = NOME_METRICA[chave];
@@ -225,4 +227,65 @@ export function resumoPosts(posts: Pick<Post, "status">[]) {
     publicados: posts.filter((p) => p.status === "published").length,
     falhas: posts.filter((p) => p.status === "failed").length,
   };
+}
+
+/* ---------------- Painel visual: tendências, variação e prioridades ---------------- */
+const ORDEM_TURNO: Record<TurnoMuse, number> = { manha: 0, tarde: 1 };
+const chaveEnvio = (e: { data: string; turno: TurnoMuse }) => `${e.data}-${ORDEM_TURNO[e.turno]}`;
+const NOME_TURNO_CURTO: Record<TurnoMuse, string> = { manha: "manhã", tarde: "tarde" };
+
+export type PontoSerie = { rotulo: string; data: string; turno: TurnoMuse; metricas: Record<string, number> };
+
+/**
+ * Métricas de um tipo ao longo dos envios até o atual (do mais antigo para o mais novo),
+ * no máximo `limite` envios. Serve para o minigráfico e para a comparação com o envio anterior.
+ */
+export function serieMetricas(
+  relatorios: Pick<RelatorioMuse, "data" | "turno" | "metricas">[],
+  ate: { data: string; turno: TurnoMuse },
+  limite = 10,
+): PontoSerie[] {
+  const fim = chaveEnvio(ate);
+  return relatorios
+    .filter((r) => chaveEnvio(r) <= fim && Object.keys(r.metricas).length > 0)
+    .sort((a, b) => chaveEnvio(a).localeCompare(chaveEnvio(b)))
+    .slice(-limite)
+    .map((r) => ({ rotulo: `${r.data.slice(8, 10)}/${r.data.slice(5, 7)} ${NOME_TURNO_CURTO[r.turno]}`, data: r.data, turno: r.turno, metricas: r.metricas }));
+}
+
+/** Métricas em que cair é bom (custos, pendências e falhas). */
+const MENOR_MELHOR = new Set(["cpc", "cpm", "custo_por_resultado", "sem_resposta", "falhas"]);
+/** Métricas que só informam volume: subir ou cair não é bom nem ruim por si. */
+const NEUTRAS = new Set(["gasto", "verba_diaria", "recebidos", "agendados", "clientes", "editais"]);
+
+export type Variacao = { anterior: number; diferenca: number; pct: number | null; sentido: "melhor" | "pior" | "neutro" | "igual" };
+
+/** Compara o valor atual com o do envio anterior; null quando não há anterior. */
+export function variacaoMetrica(chave: string, atual: number, anterior: number | undefined): Variacao | null {
+  if (anterior === undefined || !Number.isFinite(anterior)) return null;
+  const diferenca = atual - anterior;
+  const pct = anterior === 0 ? null : Math.round((diferenca / Math.abs(anterior)) * 100);
+  if (diferenca === 0) return { anterior, diferenca, pct: 0, sentido: "igual" };
+  if (NEUTRAS.has(chave)) return { anterior, diferenca, pct, sentido: "neutro" };
+  const subiuBom = !MENOR_MELHOR.has(chave);
+  return { anterior, diferenca, pct, sentido: diferenca > 0 === subiuBom ? "melhor" : "pior" };
+}
+
+/** Texto curto da variação: "+18%", "−3" (quando o anterior era zero) ou "igual". */
+export function textoVariacao(chave: string, v: Variacao): string {
+  if (v.sentido === "igual") return "igual";
+  const sinal = v.diferenca > 0 ? "+" : "−";
+  if (v.pct !== null) return `${sinal}${Math.abs(v.pct).toLocaleString("pt-BR")}%`;
+  return `${sinal}${valorMetrica(chave, Math.abs(v.diferenca))}`;
+}
+
+export function contarPrioridades(itens: Pick<ItemMuse, "prioridade">[]) {
+  const c = { alta: 0, media: 0, baixa: 0, sem: 0 };
+  for (const i of itens) c[i.prioridade ?? "sem"]++;
+  return c;
+}
+
+/** Itens de prioridade alta de todos os relatórios do envio, na ordem dos tipos. */
+export function itensUrgentes(relatorios: RelatorioMuse[]): { tipo: TipoMuse; item: ItemMuse }[] {
+  return ordenarRelatorios(relatorios).flatMap((r) => r.itens.filter((i) => i.prioridade === "alta").map((item) => ({ tipo: r.tipo, item })));
 }
