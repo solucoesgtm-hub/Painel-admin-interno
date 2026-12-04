@@ -125,3 +125,104 @@ export function tiposFaltando(relatorios: Pick<RelatorioMuse, "tipo">[]): TipoMu
   const recebidos = new Set(relatorios.map((r) => r.tipo));
   return TIPOS_MUSE.filter((t) => !recebidos.has(t));
 }
+
+/* ---------------- E-mail (análise prévia da caixa feita pela Muse) ---------------- */
+export const CATEGORIAS_EMAIL = ["cliente", "lead", "edital", "cobranca", "fornecedor", "outro"] as const;
+const NOME_CATEGORIA_EMAIL: Record<string, string> = {
+  cliente: "Cliente",
+  lead: "Lead",
+  edital: "Edital",
+  cobranca: "Cobrança",
+  fornecedor: "Fornecedor",
+  outro: "Outro",
+};
+export const nomeCategoriaEmail = (c: string) => NOME_CATEGORIA_EMAIL[c.trim().toLowerCase()] ?? c;
+
+/** Quantos itens há em cada categoria, na ordem fixa; categorias desconhecidas contam como "outro". */
+export function contarPorCategoria(itens: Pick<ItemMuse, "categoria">[]): { categoria: string; total: number }[] {
+  const conta = new Map<string, number>();
+  for (const i of itens) conta.set(categoriaEmail(i), (conta.get(categoriaEmail(i)) ?? 0) + 1);
+  return CATEGORIAS_EMAIL.filter((c) => conta.has(c)).map((c) => ({ categoria: c, total: conta.get(c)! }));
+}
+
+/** Mesma regra do contador: categoria desconhecida ou vazia é "outro". */
+export const categoriaEmail = (i: Pick<ItemMuse, "categoria">) =>
+  (CATEGORIAS_EMAIL as readonly string[]).includes(i.categoria?.trim().toLowerCase() ?? "") ? i.categoria!.trim().toLowerCase() : "outro";
+
+/* ---------------- Posts (a Muse sugere, um sócio aprova, a Muse publica) ---------------- */
+export const PERFIL_POSTS = "gtm";
+export const REDES_POST = ["instagram", "facebook"] as const;
+export const TIPOS_MIDIA = ["imagem", "video", "carrossel"] as const;
+export type RedePost = (typeof REDES_POST)[number];
+export type SituacaoPost = "pending" | "published" | "failed";
+export const NOME_REDE: Record<RedePost, string> = { instagram: "Instagram", facebook: "Facebook" };
+export const NOME_TIPO_MIDIA: Record<(typeof TIPOS_MIDIA)[number], string> = { imagem: "Imagem", video: "Vídeo", carrossel: "Carrossel" };
+export const NOME_SITUACAO_POST: Record<SituacaoPost, string> = { pending: "Na fila", published: "Publicado", failed: "Falhou" };
+
+export type Post = {
+  id: string;
+  rede: string;
+  destino: string;
+  texto: string;
+  midiaUrl: string | null;
+  tipoMidia: string | null;
+  turno: TurnoMuse | null;
+  data: string | null;
+  status: SituacaoPost;
+  postUrl: string | null;
+  publicadoEm: string | null;
+  erro: string | null;
+  criadoEm: string;
+};
+
+/** Uma sugestão de post da Muse: um item de um relatório do tipo "sugestoes". */
+export type SugestaoPost = {
+  chave: string;
+  relatorioId: string;
+  data: string;
+  turno: TurnoMuse;
+  item: ItemMuse;
+  rede: RedePost | null;
+};
+
+/** Identifica a sugestão entre reenvios: o relatório mantém o id e o título identifica o item. */
+export const chaveSugestao = (relatorioId: string, titulo: string) => `${relatorioId}:${titulo}`.slice(0, 400);
+
+/** A rede vem na categoria do item ("instagram" ou "facebook"); qualquer outra coisa fica em aberto. */
+export function redeDaSugestao(item: Pick<ItemMuse, "categoria">): RedePost | null {
+  const c = item.categoria?.trim().toLowerCase();
+  return (REDES_POST as readonly string[]).includes(c ?? "") ? (c as RedePost) : null;
+}
+
+/** Sugestões dos relatórios, sem as que já foram aprovadas ou descartadas. */
+export function sugestoesAbertas(relatorios: RelatorioMuse[], decididas: Set<string>): SugestaoPost[] {
+  return relatorios
+    .filter((r) => r.tipo === "sugestoes")
+    .flatMap((r) => ordenarItens(r.itens).map((item) => ({ chave: chaveSugestao(r.id, item.titulo), relatorioId: r.id, data: r.data, turno: r.turno, item, rede: redeDaSugestao(item) })))
+    .filter((s) => !decididas.has(s.chave));
+}
+
+const opcional = <T extends z.ZodTypeAny>(e: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), e.optional());
+
+export const esquemaAprovarPost = z.object({
+  sugestao: opcional(z.string().max(400)),
+  rede: z.enum(REDES_POST, { message: "Escolha a rede." }),
+  destino: z.string().trim().min(1, "Informe onde publicar.").max(120, "Use até 120 caracteres."),
+  texto: z.string().trim().min(1, "Escreva o texto do post.").max(3000, "Use até 3.000 caracteres."),
+  midiaUrl: opcional(z.string().trim().regex(/^https:\/\/\S+$/, "O link da mídia precisa começar com https://").max(1000)),
+  tipoMidia: opcional(z.enum(TIPOS_MIDIA)),
+  data: z.string().regex(DATA_RE, "Escolha a data."),
+  turno: z.enum(TURNOS_MUSE, { message: "Escolha o turno." }),
+});
+export type DadosAprovarPost = z.infer<typeof esquemaAprovarPost>;
+
+export const esquemaDescartar = z.object({ sugestao: z.string().min(1).max(400), titulo: z.string().min(1).max(300) });
+
+/** Contagem para os números do topo da tela de posts. */
+export function resumoPosts(posts: Pick<Post, "status">[]) {
+  return {
+    naFila: posts.filter((p) => p.status === "pending").length,
+    publicados: posts.filter((p) => p.status === "published").length,
+    falhas: posts.filter((p) => p.status === "failed").length,
+  };
+}

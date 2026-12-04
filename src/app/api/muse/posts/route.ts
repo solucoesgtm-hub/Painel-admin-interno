@@ -8,7 +8,7 @@
 // Antes do deploy, rode no Neon o arquivo migracao-muse.sql.
 //
 // Rotas:
-//   GET   /api/muse/posts?perfil=voce&rede=facebook&turno=manha&data=2026-12-05&limite=20
+//   GET   /api/muse/posts?perfil=gtm&rede=facebook&turno=manha&data=2026-12-05&limite=20
 //   PATCH /api/muse/posts?id=123
 
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -18,8 +18,9 @@ import { neon } from "@neondatabase/serverless";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Ajuste estas listas aos perfis e redes que o painel usa de verdade.
-const PERFIS = ["voce", "mae"] as const;
+// A GTM publica só no próprio perfil (Instagram e página do Facebook da empresa).
+// Os posts nascem no painel, quando um sócio aprova uma sugestão da Muse (tela Posts).
+const PERFIS = ["gtm"] as const;
 const REDES = ["facebook", "instagram"] as const;
 const TURNOS = ["manha", "tarde"] as const;
 

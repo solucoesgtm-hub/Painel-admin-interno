@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { escolherEdicao, esquemaEdicao, nomeMetrica, ordenarItens, ordenarRelatorios, tiposFaltando, valorMetrica, type EdicaoMuse, type ItemMuse, type RelatorioMuse } from "./muse";
+import {
+  chaveSugestao,
+  contarPorCategoria,
+  escolherEdicao,
+  esquemaAprovarPost,
+  esquemaEdicao,
+  nomeCategoriaEmail,
+  nomeMetrica,
+  ordenarItens,
+  ordenarRelatorios,
+  resumoPosts,
+  sugestoesAbertas,
+  tiposFaltando,
+  valorMetrica,
+  type EdicaoMuse,
+  type ItemMuse,
+  type RelatorioMuse,
+} from "./muse";
 
 const item = (titulo: string, prioridade: ItemMuse["prioridade"]): ItemMuse => ({
   titulo, prioridade, categoria: null, resumo: null, link: null, quando: null, status: null, rascunho: null, metricas: null,
@@ -37,6 +54,39 @@ describe("muse", () => {
     expect(escolherEdicao(edicoes, { data: "2026-01-01", turno: "manha" })?.turno).toBe("tarde");
     expect(escolherEdicao(edicoes, {})?.turno).toBe("tarde");
     expect(escolherEdicao([], {})).toBeNull();
+  });
+
+  it("lista as sugestões abertas, com a rede vinda da categoria, sem as já decididas", () => {
+    const sug = {
+      id: "7", data: "2026-12-04", turno: "manha", tipo: "sugestoes", resumo: "", metricas: {}, lido: false, lidoPor: null, atualizadoEm: "",
+      itens: [{ ...item("Post A", "baixa"), categoria: "Instagram" }, { ...item("Post B", "alta"), categoria: "tiktok" }, item("Post C", null)],
+    } as RelatorioMuse;
+    const outro = { ...sug, id: "8", tipo: "email" } as RelatorioMuse;
+    const abertas = sugestoesAbertas([sug, outro], new Set([chaveSugestao("7", "Post C")]));
+    expect(abertas.map((s) => [s.item.titulo, s.rede])).toEqual([["Post B", null], ["Post A", "instagram"]]);
+    expect(abertas[0]!.chave).toBe("7:Post B");
+  });
+
+  it("valida a aprovação de post: campos obrigatórios, link https e opcionais vazios", () => {
+    const base = { rede: "instagram", destino: "@gtm", texto: "Olá", data: "2026-12-05", turno: "tarde" };
+    expect(esquemaAprovarPost.safeParse({ ...base, midiaUrl: "", tipoMidia: "", sugestao: "" }).success).toBe(true);
+    expect(esquemaAprovarPost.safeParse({ ...base, midiaUrl: "http://x.test/a.png" }).success).toBe(false);
+    expect(esquemaAprovarPost.safeParse({ ...base, texto: "   " }).success).toBe(false);
+    expect(esquemaAprovarPost.safeParse({ ...base, rede: "tiktok" }).success).toBe(false);
+  });
+
+  it("conta e-mails por categoria, tratando as desconhecidas como outro", () => {
+    const itens = [{ categoria: "cliente" }, { categoria: "Edital" }, { categoria: "cliente" }, { categoria: "spam" }, { categoria: null }];
+    expect(contarPorCategoria(itens)).toEqual([
+      { categoria: "cliente", total: 2 },
+      { categoria: "edital", total: 1 },
+      { categoria: "outro", total: 2 },
+    ]);
+    expect(nomeCategoriaEmail("cobranca")).toBe("Cobrança");
+  });
+
+  it("resume os posts por situação", () => {
+    expect(resumoPosts([{ status: "pending" }, { status: "published" }, { status: "published" }, { status: "failed" }])).toEqual({ naFila: 1, publicados: 2, falhas: 1 });
   });
 
   it("valida o envio a marcar como lido", () => {

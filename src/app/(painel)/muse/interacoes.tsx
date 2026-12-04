@@ -1,8 +1,8 @@
 "use client";
-// Partes interativas da tela da Muse: marcar o envio como lido e copiar um rascunho.
+// Parte interativa da tela da Muse: marcar o envio como lido.
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Check, CheckCheck, Copy } from "lucide-react";
+import { useTransition } from "react";
+import { CheckCheck } from "lucide-react";
 import { Botao } from "@/components/ui/base";
 import { useAviso } from "@/components/ui/toast";
 import type { TurnoMuse } from "@/lib/regras/muse";
@@ -26,28 +26,6 @@ export function BotaoMarcarLido({ data, turno }: { data: string; turno: TurnoMus
       }
     >
       {salvando ? "Marcando…" : "Marcar como lido"}
-    </Botao>
-  );
-}
-
-export function BotaoCopiar({ texto }: { texto: string }) {
-  const avisar = useAviso();
-  const [copiado, setCopiado] = useState(false);
-  return (
-    <Botao
-      variante="secundario"
-      icone={copiado ? Check : Copy}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(texto);
-          setCopiado(true);
-          setTimeout(() => setCopiado(false), 2000);
-        } catch {
-          avisar({ tom: "risco", texto: "Não foi possível copiar. Selecione o texto e copie à mão." });
-        }
-      }}
-    >
-      {copiado ? "Copiado" : "Copiar rascunho"}
     </Botao>
   );
 }

@@ -3,7 +3,7 @@
 // Sem ela, o Hub roda em modo demonstração com dados fictícios em memória.
 import "server-only";
 import { cache } from "react";
-import { CONTRATOS, MUSE_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
+import { CONTRATOS, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
 import type { DadosEvento } from "./regras/agenda";
 import { MINUTOS_PARA_APAGAR, podeApagar, type Mensagem } from "./regras/chat";
 import { EMPRESA_VAZIA, type ContratoCliente, type DadosContrato, type DadosEmpresa } from "./regras/empresa";
@@ -11,7 +11,7 @@ import { nomeEtapa, type DadosEditarLead, type DadosNovoLead, type EtapaId } fro
 import { inicioDoMes, type ConteudoPlanoIA, type PlanoIASalvo } from "./regras/ia";
 import type { DadosItem, Lembrete } from "./regras/lembretes";
 import type { Ideia, Marcador } from "./regras/ideias";
-import type { EdicaoMuse, RelatorioMuse, TurnoMuse } from "./regras/muse";
+import type { DadosAprovarPost, EdicaoMuse, Post, RelatorioMuse, TipoMuse, TurnoMuse } from "./regras/muse";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
 import {
   calcularPontuacao,
@@ -54,6 +54,8 @@ type Memoria = {
   fotos?: Record<string, { foto: string; em: string }>;
   ideias?: Ideia[];
   muse?: RelatorioMuse[];
+  posts?: Post[];
+  sugestoesDecididas?: string[];
 };
 const g = globalThis as unknown as { __gtmMemoria?: Memoria };
 function memoria(): Memoria {
@@ -80,6 +82,8 @@ function memoria(): Memoria {
   }));
   m.eventos ??= structuredClone(EVENTOS);
   m.muse ??= structuredClone(MUSE_DEMO);
+  m.posts ??= structuredClone(POSTS_DEMO);
+  m.sugestoesDecididas ??= [];
   m.ideias ??= [
     {
       id: "id-demo-1",
@@ -1232,4 +1236,60 @@ export async function marcarRelatoriosMuseLidos(data: string, turno: TurnoMuse, 
     return;
   }
   await (await consultasMuse()).marcarLidos(data, turno, socio, descricao);
+}
+
+export async function listarRelatoriosMuseDoTipo(tipo: TipoMuse, dias: number): Promise<RelatorioMuse[]> {
+  if (modoDemo) {
+    return (memoria().muse ?? []).filter((r) => r.tipo === tipo).sort((a, b) => b.data.localeCompare(a.data) || b.turno.localeCompare(a.turno));
+  }
+  return (await consultasMuse()).listarRelatoriosDoTipo(tipo, dias);
+}
+
+/* ---------------- Posts da Muse ---------------- */
+export async function listarPostsMuse(dias: number): Promise<Post[]> {
+  if (modoDemo) return [...(memoria().posts ?? [])].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "") || b.criadoEm.localeCompare(a.criadoEm));
+  return (await consultasMuse()).listarPosts(dias);
+}
+
+export async function listarSugestoesDecididas(dias: number): Promise<Set<string>> {
+  if (modoDemo) return new Set(memoria().sugestoesDecididas ?? []);
+  return new Set(await (await consultasMuse()).listarSugestoesDecididas(dias));
+}
+
+/** Aprova um post: ele entra na fila e a Muse publica na data e no turno escolhidos. */
+export async function aprovarPostMuse(dados: DadosAprovarPost, socio: { id: string; nome: string }, nome: string): Promise<string> {
+  if (modoDemo) {
+    const m = memoria();
+    const id = crypto.randomUUID();
+    (m.posts ??= []).push({
+      id, rede: dados.rede, destino: dados.destino, texto: dados.texto, midiaUrl: dados.midiaUrl ?? null, tipoMidia: dados.tipoMidia ?? null,
+      turno: dados.turno, data: dados.data, status: "pending", postUrl: null, publicadoEm: null, erro: null, criadoEm: new Date().toISOString(),
+    });
+    if (dados.sugestao) (m.sugestoesDecididas ??= []).push(dados.sugestao);
+    registrar(socio.nome, "aprovou", "post", nome);
+    return id;
+  }
+  return (await consultasMuse()).criarPost(dados, socio.id, nome);
+}
+
+export async function descartarSugestaoMuse(chave: string, titulo: string, socio: { id: string; nome: string }) {
+  if (modoDemo) {
+    (memoria().sugestoesDecididas ??= []).push(chave);
+    registrar(socio.nome, "recusou", "sugestao_muse", titulo);
+    return;
+  }
+  await (await consultasMuse()).descartarSugestao(chave, titulo, socio.id);
+}
+
+/** Tira da fila um post ainda não publicado. Devolve false se ele já saiu da fila. */
+export async function cancelarPostMuse(id: string, socio: { id: string; nome: string }, nome: string): Promise<boolean> {
+  if (modoDemo) {
+    const m = memoria();
+    const antes = m.posts?.length ?? 0;
+    m.posts = (m.posts ?? []).filter((p) => !(p.id === id && p.status === "pending"));
+    if (m.posts.length === antes) return false;
+    registrar(socio.nome, "excluiu", "post", nome);
+    return true;
+  }
+  return (await consultasMuse()).cancelarPost(id, socio.id, nome);
 }

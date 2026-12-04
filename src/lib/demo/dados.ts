@@ -442,10 +442,17 @@ export const MUSE_DEMO: RelatorioMuse[] = [
     item("Campanha: Atendente para clínicas (exemplo)", { status: "ativa", metricas: { gasto: 18.4, cliques: 41, ctr: 1.8, custo_por_resultado: 6.13 } }),
     item("Campanha: Pet shops da região (exemplo)", { status: "aguardando aprovação", prioridade: "alta", resumo: "Público: donos de pet shop num raio de 15 km. Verba diária R$ 15 por 7 dias.", link: "https://exemplo.test/criativo/2" }),
   ], { gasto: 18.4, impressoes: 2280, cliques: 41, ctr: 1.8, cpc: 0.45 }),
-  rel("mu5", 0, "manha", "sugestoes", "Duas ideias de post para a semana.", [
-    item("Post: antes e depois do atendimento (exemplo)", { rascunho: "Antes: cliente esperando resposta por horas. Depois: resposta em segundos, mesmo de madrugada." }),
-    item("Ajuste: pausar anúncio com CTR abaixo de 1% (exemplo)", { prioridade: "baixa" }),
+  rel("mu5", 0, "manha", "sugestoes", "Três ideias de post para a semana, a primeira ligada ao carrossel que foi bem ontem.", [
+    item("Antes e depois do atendimento (exemplo)", { categoria: "instagram", prioridade: "alta", resumo: "Continua o assunto do carrossel de ontem, que teve o maior alcance da semana.", quando: `${d(1)}T12:00:00-03:00`, link: "https://exemplo.test/arte/antes-depois.png", rascunho: "Antes: cliente esperando resposta por horas.\nDepois: resposta em segundos, até de madrugada.\n\nÉ isso que o atendente da GTM faz pelo seu comércio. Fale com a gente!" }),
+    item("Bastidores de uma implantação (exemplo)", { categoria: "facebook", prioridade: "media", resumo: "Mostra a equipe configurando o atendente numa padaria. Gera confiança.", rascunho: "Hoje foi dia de implantar o atendente numa padaria da cidade. Em duas horas ele já respondia os pedidos de encomenda." }),
+    item("Dica rápida: horário de pico no WhatsApp (exemplo)", { prioridade: "baixa", rascunho: "Seu WhatsApp recebe mais mensagens entre 11h e 13h? Esse é o horário em que mais clientes desistem de esperar." }),
   ], {}),
   rel("mu6", -1, "tarde", "email", "Nada novo.", [], {}, true),
   rel("mu7", -1, "tarde", "redes", "Movimento normal à tarde.", [], { alcance: 820, curtidas: 41 }, true),
+];
+
+export const POSTS_DEMO: import("../regras/muse").Post[] = [
+  { id: "po1", rede: "instagram", destino: "@gtm.exemplo", texto: "3 sinais de que seu comércio perde clientes no WhatsApp (exemplo).", midiaUrl: "https://exemplo.test/arte/carrossel.png", tipoMidia: "carrossel", turno: "tarde", data: d(0), status: "pending", postUrl: null, publicadoEm: null, erro: null, criadoEm: ts(-1, "15:00") },
+  { id: "po2", rede: "facebook", destino: "Página GTM (exemplo)", texto: "Como funciona o atendente da GTM em 30 segundos (exemplo).", midiaUrl: null, tipoMidia: null, turno: "tarde", data: d(-1), status: "published", postUrl: "https://exemplo.test/post/1", publicadoEm: ts(-1, "19:30"), erro: null, criadoEm: ts(-2, "10:00") },
+  { id: "po3", rede: "facebook", destino: "Grupo Comerciantes da Região (exemplo)", texto: "Convite para a demonstração gratuita (exemplo).", midiaUrl: null, tipoMidia: null, turno: "manha", data: d(-2), status: "failed", postUrl: null, publicadoEm: null, erro: "O grupo exige aprovação do administrador.", criadoEm: ts(-3, "10:00") },
 ];
