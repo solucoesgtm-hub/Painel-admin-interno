@@ -3,7 +3,7 @@
 // Sem ela, o Hub roda em modo demonstração com dados fictícios em memória.
 import "server-only";
 import { cache } from "react";
-import { CONTRATOS, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
+import { CONTRATOS, EDITAIS_DEMO, EXECUCOES_DEMO, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
 import type { DadosEvento } from "./regras/agenda";
 import { MINUTOS_PARA_APAGAR, podeApagar, type Mensagem } from "./regras/chat";
 import { EMPRESA_VAZIA, type ContratoCliente, type DadosContrato, type DadosEmpresa } from "./regras/empresa";
@@ -12,6 +12,7 @@ import { inicioDoMes, type ConteudoPlanoIA, type PlanoIASalvo } from "./regras/i
 import type { DadosItem, Lembrete } from "./regras/lembretes";
 import type { Ideia, Marcador } from "./regras/ideias";
 import type { DadosAprovarPost, EdicaoMuse, Post, RelatorioMuse, TipoMuse, TurnoMuse } from "./regras/muse";
+import { NOME_SITUACAO_EDITAL, type EditalEncontrado, type EditalRadar, type ExecucaoRadar, type FonteEdital, type SituacaoEdital } from "./regras/radar-editais";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
 import {
   calcularPontuacao,
@@ -56,6 +57,8 @@ type Memoria = {
   muse?: RelatorioMuse[];
   posts?: Post[];
   sugestoesDecididas?: string[];
+  editais?: EditalRadar[];
+  execucoesRadar?: ExecucaoRadar[];
 };
 const g = globalThis as unknown as { __gtmMemoria?: Memoria };
 function memoria(): Memoria {
@@ -1298,4 +1301,53 @@ export async function cancelarPostMuse(id: string, socio: { id: string; nome: st
     return true;
   }
   return (await consultasMuse()).cancelarPost(id, socio.id, nome);
+}
+
+/* ---------------- Editais (radar) ---------------- */
+async function consultasEditais() {
+  return import("@/db/consultas/editais");
+}
+
+export async function listarEditaisRadar(): Promise<EditalRadar[]> {
+  if (modoDemo) return (memoria().editais ??= structuredClone(EDITAIS_DEMO));
+  return (await consultasEditais()).listarEditais();
+}
+
+export async function buscarEditalRadar(id: string): Promise<EditalRadar | null> {
+  if (modoDemo) return (await listarEditaisRadar()).find((e) => e.id === id) ?? null;
+  return (await consultasEditais()).buscarEdital(id);
+}
+
+export async function listarExecucoesRadar(): Promise<ExecucaoRadar[]> {
+  if (modoDemo) return (memoria().execucoesRadar ??= structuredClone(EXECUCOES_DEMO));
+  return (await consultasEditais()).ultimasExecucoes();
+}
+
+/** Grava o resultado de uma fonte do radar. Na demonstração não há rede: só registra a execução. */
+export async function salvarRadar(fonte: FonteEdital, lista: EditalEncontrado[]) {
+  if (modoDemo) {
+    const execucoes = (memoria().execucoesRadar ??= structuredClone(EXECUCOES_DEMO)).filter((x) => x.fonte !== fonte);
+    execucoes.push({ fonte, ok: true, encontrados: lista.length, novos: 0, erro: null, criadoEm: new Date().toISOString() });
+    memoria().execucoesRadar = execucoes;
+    return { encontrados: lista.length, novos: 0 };
+  }
+  return (await consultasEditais()).salvarDoRadar(fonte, lista);
+}
+
+export async function registrarFalhaRadar(fonte: FonteEdital, erro: string) {
+  if (modoDemo) return;
+  await (await consultasEditais()).registrarFalha(fonte, erro);
+}
+
+export async function mudarSituacaoEdital(id: string, situacao: SituacaoEdital, socio: Socio): Promise<boolean> {
+  if (modoDemo) {
+    const e = (await listarEditaisRadar()).find((x) => x.id === id);
+    if (!e) return false;
+    e.situacao = situacao;
+    e.situacaoPor = socio.id;
+    e.situacaoEm = new Date().toISOString();
+    registrar(socio.nome, "editou", "edital", `${e.titulo}: ${NOME_SITUACAO_EDITAL[situacao]}`);
+    return true;
+  }
+  return (await consultasEditais()).mudarSituacao(id, situacao, socio.id);
 }

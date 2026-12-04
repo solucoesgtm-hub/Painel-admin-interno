@@ -2,12 +2,11 @@
 // Na demonstração (sem DATABASE_URL) vêm dos exemplos fictícios; com o banco ligado, ficam vazios
 // até a integração de verdade existir. Nenhuma tela de produção pode mostrar dado fictício.
 import "server-only";
-import { AGENTES, APROVACOES, EDITAIS, FATURAMENTO_MESES, MEI, MENSALIDADES, PERFIL_GTM, PRODUTOS } from "./demo/dados";
+import { AGENTES, APROVACOES, FATURAMENTO_MESES, MEI, MENSALIDADES, PERFIL_GTM, PRODUTOS } from "./demo/dados";
 import { modoDemo } from "./repositorio";
 
 export const aprovacoesPendentes = () => (modoDemo ? APROVACOES : []);
 export const agentesAutomacao = () => (modoDemo ? AGENTES : []);
-export const editaisCadastrados = () => (modoDemo ? EDITAIS : []);
 export const catalogoProdutos = () => (modoDemo ? PRODUTOS : []);
 /** Certidões da GTM com validade. Ainda sem cadastro real: vazio em produção. */
 export const certidoesGtm = () => (modoDemo ? PERFIL_GTM.certidoes : []);

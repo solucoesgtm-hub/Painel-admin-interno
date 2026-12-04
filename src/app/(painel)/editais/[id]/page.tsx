@@ -1,131 +1,157 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpenText, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
-import { Aviso, CabecalhoCartao, Cartao, Etiqueta } from "@/components/ui/base";
-import { editaisCadastrados } from "@/lib/demonstracao";
-import { brl, data } from "@/lib/formato";
-import { normalizarMarcacao, vereditoEdital } from "@/lib/regras/editais";
+import { AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, CircleHelp, ExternalLink, FileText, MapPin, Sparkles, Users, Wallet, XCircle } from "lucide-react";
+import { CabecalhoCartao, Cartao, cn, Etiqueta } from "@/components/ui/base";
+import { brl, data, dataHora } from "@/lib/formato";
+import { avaliarEncaixe, diasAtePrazo, NOME_FONTE, NOME_PUBLICO, NOME_TIPO_EDITAL, type MotivoEncaixe } from "@/lib/regras/radar-editais";
+import { buscarEditalRadar, buscarEmpresa } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
-import { EtiquetaVereditoEdital, SITUACAO_EDITAL } from "../comum";
+import { EtiquetaEncaixe, EtiquetaSituacao, perfilDaEmpresa } from "../comum";
+import { BotoesSituacao } from "./situacao";
 
-const MARCACAO = {
-  atende: { nome: "Atende", tom: "ok" as const, icone: CheckCircle2 },
-  nao_atende: { nome: "Não atende", tom: "risco" as const, icone: XCircle },
-  verificar: { nome: "Verificar", tom: "alerta" as const, icone: HelpCircle },
-};
-
-// Título da aba: número do edital (sem consultar nada além dos dados já carregados).
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const e = editaisCadastrados().find((x) => x.id === id);
-  return { title: e ? `Edital ${e.numero}` : "Edital" };
+  await exigirSocio();
+  const e = await buscarEditalRadar((await params).id).catch(() => null);
+  return { title: e?.titulo.slice(0, 60) ?? "Edital" };
 }
+
+const ICONE_MOTIVO: Record<MotivoEncaixe["tipo"], { icone: typeof CheckCircle2; classe: string; nome: string }> = {
+  impeditivo: { icone: XCircle, classe: "text-risco", nome: "Impede" },
+  atencao: { icone: AlertTriangle, classe: "text-alerta", nome: "Atenção" },
+  bom: { icone: CheckCircle2, classe: "text-ok", nome: "A favor" },
+};
 
 export default async function FichaEdital({ params }: { params: Promise<{ id: string }> }) {
   await exigirSocio();
   const { id } = await params;
-  const e = editaisCadastrados().find((x) => x.id === id);
+  if (!/^[\w-]{1,64}$/.test(id)) notFound();
+  const [e, empresa] = await Promise.all([buscarEditalRadar(id).catch(() => null), buscarEmpresa()]);
   if (!e) notFound();
-  const v = vereditoEdital(e.requisitos);
+  const agora = new Date();
+  const encaixe = avaliarEncaixe(e, perfilDaEmpresa(empresa), agora);
+  const dias = diasAtePrazo(e.prazo, agora);
 
   return (
     <>
       <Link href="/editais" className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm text-tinta-3 hover:text-tinta">
-        <ArrowLeft aria-hidden className="size-4" /> Voltar aos editais
+        <ArrowLeft aria-hidden className="size-4" /> Todos os editais
       </Link>
 
       <header className="animate-surgir mb-4 rounded-xl border border-areia bg-papel p-5 shadow-cartao sm:p-6">
-        <div className="flex flex-wrap gap-2">
-          <Etiqueta tom={SITUACAO_EDITAL[e.situacao].tom}>{SITUACAO_EDITAL[e.situacao].nome}</Etiqueta>
-          <EtiquetaVereditoEdital v={v} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-grafite px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white">{NOME_FONTE[e.fonte]}</span>
+          <EtiquetaEncaixe nivel={encaixe.nivel} />
+          <Etiqueta tom="neutro">{NOME_TIPO_EDITAL[e.tipo]}</Etiqueta>
+          <EtiquetaSituacao situacao={e.situacao} />
+          {!e.aberto && <Etiqueta tom="neutro">Saiu da lista oficial</Etiqueta>}
         </div>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight">{e.numero}</h1>
-        <p className="mt-1 text-sm text-tinta-3">{e.orgao}</p>
-        <p className="mt-3 max-w-3xl text-[15px] leading-relaxed">{e.objeto}</p>
-        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-areia pt-5 text-sm sm:grid-cols-4">
-          <div><dt className="text-xs text-tinta-3">Valor</dt><dd className="numeros font-semibold">{brl(e.valor)}</dd></div>
-          <div><dt className="text-xs text-tinta-3">Prazo</dt><dd className="numeros font-semibold">{data(e.prazo)}</dd></div>
-          <div><dt className="text-xs text-tinta-3">Público</dt><dd>{e.publico}</dd></div>
-          <div><dt className="text-xs text-tinta-3">Região</dt><dd>{e.regiao}</dd></div>
-        </dl>
+        <h1 className="mt-3 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">{e.titulo}</h1>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Bloco icone={CalendarClock} rotulo="Prazo">
+            {e.prazo ? (
+              <>
+                {data(e.prazo)}
+                {dias !== null && <span className={cn("block text-[13px] font-normal", dias < 0 ? "text-tinta-3" : dias <= 7 ? "text-risco" : "text-tinta-3")}>{dias < 0 ? "Encerrado" : `faltam ${dias} ${dias === 1 ? "dia" : "dias"}`}</span>}
+              </>
+            ) : (
+              <span className="text-tinta-2">Ver no edital</span>
+            )}
+          </Bloco>
+          <Bloco icone={Wallet} rotulo="Valor">
+            {e.valor !== null ? (
+              <>
+                {brl(e.valor)}
+                <span className="block text-[13px] font-normal text-tinta-3">{e.valorRotulo}</span>
+              </>
+            ) : (
+              <span className="text-tinta-2">Ver no edital</span>
+            )}
+          </Bloco>
+          <Bloco icone={MapPin} rotulo="Abrangência">
+            {e.uf === "BR" ? "Todo o Brasil" : e.uf ?? "Ver no edital"}
+            {e.tema && <span className="block text-[13px] font-normal text-tinta-3">{e.tema}</span>}
+          </Bloco>
+        </div>
+        <div className="mt-5 flex flex-col gap-3 border-t border-areia pt-4 lg:flex-row lg:items-center lg:justify-between">
+          <BotoesSituacao id={e.id} atual={e.situacao} />
+          <div className="flex flex-wrap gap-2">
+            {e.pdfUrl && (
+              <a href={e.pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-areia-2 bg-superficie px-5 text-sm font-semibold text-tinta hover:border-tinta-3/50">
+                <FileText aria-hidden className="size-4" /> Edital oficial (PDF)<span className="sr-only"> (abre em nova aba)</span>
+              </a>
+            )}
+            <a href={e.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-azul-escuro hover:underline">
+              <ExternalLink aria-hidden className="size-4" /> Página da {NOME_FONTE[e.fonte]}<span className="sr-only"> (abre em nova aba)</span>
+            </a>
+          </div>
+        </div>
       </header>
 
-      <Aviso tom="alerta" titulo="Conferência obrigatória" className="mb-4">
-        Requisitos eliminatórios marcados como <strong>Atende</strong> devem ser conferidos por um sócio na página citada antes de aplicar.
-      </Aviso>
-
-      {v.tipo !== "apto" && (
-        <Aviso tom={v.tipo === "nao_apto" ? "risco" : "info"} titulo={v.tipo === "nao_apto" ? "Por que não está apto" : "O que falta para ficar apto"} className="mb-4">
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">{(v.tipo === "nao_apto" ? v.motivos : v.faltas).map((f) => <li key={f}>{f}</li>)}</ul>
-        </Aviso>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Cartao className="xl:col-span-2">
-          <CabecalhoCartao titulo="Elegibilidade × Perfil GTM" descricao="Cada marcação cita a página e o trecho do edital" />
-          <ul className="divide-y divide-areia">
-            {e.requisitos.map((r) => {
-              const m = MARCACAO[normalizarMarcacao(r)];
-              return (
-                <li key={r.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto]">
-                  <div>
-                    <p className="text-sm font-medium">{r.texto} {r.eliminatorio && <span className="ml-1 rounded bg-grafite px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-white">Eliminatório</span>}</p>
-                    {r.pagina && r.trecho ? (
-                      <blockquote className="mt-2 flex gap-2 border-l-2 border-azul/40 pl-3 text-[13px] italic text-tinta-2">
-                        <span>“{r.trecho}”</span>
-                        <span className="numeros shrink-0 not-italic text-xs text-azul-escuro">p. {r.pagina}</span>
-                      </blockquote>
-                    ) : (
-                      <p className="mt-2 text-xs text-alerta">Sem página citada — marcado como Verificar.</p>
-                    )}
-                    {r.perfil && <p className="mt-2 text-xs text-tinta-3">Perfil GTM: {r.perfil}</p>}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-4">
+          <Cartao className="animate-surgir escala-2">
+            <CabecalhoCartao titulo="Resumo" descricao={`Texto publicado pela ${NOME_FONTE[e.fonte]}`} />
+            <div className="space-y-4 p-5 sm:p-6">
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-tinta-2">{e.resumo || "A fonte não publicou resumo na lista. Abra o edital oficial."}</p>
+              {e.publico.length > 0 && (
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-tinta-3"><Users aria-hidden className="size-3.5" />Público-alvo</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {e.publico.map((p) => (
+                      <Etiqueta key={p} tom="neutro">{NOME_PUBLICO[p]}</Etiqueta>
+                    ))}
                   </div>
-                  <div><Etiqueta tom={m.tom} icone={m.icone}>{m.nome}</Etiqueta></div>
+                </div>
+              )}
+            </div>
+          </Cartao>
+
+          <Cartao className="animate-surgir escala-3">
+            <div className="flex items-start gap-3 p-5 sm:p-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-azul-suave text-azul-escuro"><Sparkles aria-hidden className="size-5" /></span>
+              <div>
+                <h2 className="text-base font-semibold tracking-tight">Análise completa do edital</h2>
+                <p className="mt-1 text-sm text-tinta-3">
+                  Na próxima etapa, o botão Analisar vai ler o PDF com IA e trazer cronograma e fases, critérios de avaliação com pesos,
+                  documentos exigidos, requisitos marcados contra o perfil da GTM (com página e trecho) e pontos de atenção.
+                  Até lá, confira esses pontos direto no edital oficial.
+                </p>
+              </div>
+            </div>
+          </Cartao>
+        </div>
+
+        <Cartao className="animate-surgir escala-2">
+          <CabecalhoCartao titulo="Encaixe com a GTM" descricao="Calculado por regras com o perfil de Nossa empresa" acao={<EtiquetaEncaixe nivel={encaixe.nivel} />} />
+          <ul className="divide-y divide-areia">
+            {encaixe.motivos.map((m, i) => {
+              const s = ICONE_MOTIVO[m.tipo];
+              return (
+                <li key={i} className="flex gap-3 px-5 py-3 text-sm">
+                  <s.icone aria-hidden className={cn("mt-0.5 size-4 shrink-0", s.classe)} />
+                  <span>
+                    <span className="sr-only">{s.nome}: </span>
+                    {m.texto}
+                  </span>
                 </li>
               );
             })}
           </ul>
+          <p className="flex gap-2 border-t border-areia px-5 py-3 text-xs text-tinta-3">
+            <CircleHelp aria-hidden className="size-4 shrink-0" />
+            O encaixe é uma triagem rápida a partir da lista oficial. Confirme as regras no edital. Visto pelo radar em {dataHora(e.vistoEm)}.
+          </p>
         </Cartao>
-
-        <div className="space-y-4">
-          <Cartao>
-            <CabecalhoCartao titulo="Cronograma" />
-            <ol className="relative space-y-4 p-5 before:absolute before:bottom-7 before:left-[25px] before:top-7 before:w-px before:bg-areia-2">
-              {e.cronograma.map((c) => (
-                <li key={c.etapa} className="relative flex items-center gap-3 pl-6">
-                  <span aria-hidden className="absolute left-0 size-2.5 rounded-full border-2 border-azul bg-papel" />
-                  <span className="flex-1 text-sm">{c.etapa}</span>
-                  <span className="numeros text-xs text-tinta-3">{data(c.data)}</span>
-                </li>
-              ))}
-            </ol>
-          </Cartao>
-          <Cartao>
-            <CabecalhoCartao titulo="Critérios de avaliação" />
-            <ul className="space-y-3 p-5">
-              {e.criterios.map((c) => (
-                <li key={c.nome}>
-                  <div className="flex justify-between text-sm"><span>{c.nome}</span><span className="numeros font-medium">{c.peso}</span></div>
-                  <div className="mt-1 h-1.5 rounded-full bg-areia"><div className="h-full rounded-full bg-azul" style={{ width: `${c.peso}%` }} /></div>
-                </li>
-              ))}
-            </ul>
-          </Cartao>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {([["Documentos exigidos", e.documentos], ["Vedações", e.vedacoes], ["Contrapartidas", e.contrapartidas], ["Dúvidas a enviar ao órgão", e.duvidas]] as const).map(([t, lista]) => (
-          <Cartao key={t}>
-            <CabecalhoCartao titulo={t} />
-            {lista.length ? (
-              <ul className="space-y-2 p-5 text-sm">{lista.map((x) => <li key={x} className="flex gap-2"><BookOpenText aria-hidden className="mt-0.5 size-3.5 shrink-0 text-tinta-3" />{x}</li>)}</ul>
-            ) : (
-              <p className="p-5 text-sm text-tinta-3">Nada encontrado na leitura.</p>
-            )}
-          </Cartao>
-        ))}
       </div>
     </>
+  );
+}
+
+function Bloco({ icone: Icone, rotulo, children }: { icone: typeof CalendarClock; rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg bg-superficie-2 px-4 py-3">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-tinta-3"><Icone aria-hidden className="size-3.5" />{rotulo}</p>
+      <p className="numeros mt-1 text-lg font-semibold text-tinta">{children}</p>
+    </div>
   );
 }

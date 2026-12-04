@@ -2,7 +2,7 @@
 // As datas são relativas a hoje, para a demonstração nunca ficar velha.
 import { hojeISO, somarDias } from "../formato";
 import type { EtapaId } from "../regras/funil";
-import type { Requisito } from "../regras/editais";
+import type { EditalRadar, ExecucaoRadar } from "../regras/radar-editais";
 import type { RelatorioMuse } from "../regras/muse";
 import type { Veredito } from "../regras/pontuacao";
 
@@ -147,128 +147,21 @@ export const CUSTOS_FIXOS = [
 export const MEI = { abertura: "2025-03-01", faturadoNoAno: 61_480 };
 
 // ---------- Editais ----------
-export type SituacaoEdital = "em_analise" | "aplicando" | "enviado" | "descartado" | "resultado";
-export type Edital = {
-  id: string;
-  orgao: string;
-  numero: string;
-  objeto: string;
-  valor: number;
-  publico: string;
-  regiao: string;
-  prazo: string;
-  situacao: SituacaoEdital;
-  origem: "link" | "pdf" | "radar";
-  cronograma: { etapa: string; data: string }[];
-  documentos: string[];
-  criterios: { nome: string; peso: number }[];
-  vedacoes: string[];
-  contrapartidas: string[];
-  duvidas: string[];
-  requisitos: Requisito[];
-};
+/** Editais da demonstração, no formato do radar (todos fictícios). */
+const ed = (id: string, dias: number | null, e: Omit<EditalRadar, "id" | "prazo" | "aberto" | "situacaoPor" | "situacaoEm" | "vistoEm" | "criadoEm" | "situacao"> & { situacao?: EditalRadar["situacao"] }): EditalRadar => ({
+  id, prazo: dias === null ? null : `${d(dias)}T18:00:00-03:00`, aberto: true, situacao: "nova", situacaoPor: null, situacaoEm: null,
+  vistoEm: ts(0, "06:00"), criadoEm: ts(-3, "06:00"), ...e,
+});
+export const EDITAIS_DEMO: EditalRadar[] = [
+  ed("demo-ed-1", 18, { fonte: "fapes", chaveFonte: "90/2026", orgao: "FAPES", titulo: "EDITAL FAPES Nº 90/2026 - STARTUPS DE IA PARA O COMÉRCIO (exemplo)", resumo: "Subvenção para startups e microempresas capixabas com soluções de inteligência artificial e software para o comércio local. Até R$ 80.000,00 por projeto.", link: "https://exemplo.test/fapes", pdfUrl: "https://exemplo.test/fapes/edital-90.pdf", tipo: "subvencao", publico: ["startup", "micro"], uf: "ES", tema: "Inovação", valor: 80000, valorRotulo: "por projeto", situacao: "inscrever" }),
+  ed("demo-ed-2", 40, { fonte: "finep", chaveFonte: "demo-2", orgao: "FINEP", titulo: "Programa de aceleração de startups digitais (exemplo)", resumo: "Aceleração com aporte para startups de tecnologias digitais. Orçamento da chamada: R$ 20 milhões.", link: "https://exemplo.test/finep", pdfUrl: null, tipo: "investimento", publico: ["startup"], uf: "BR", tema: "Tecnologias Digitais e Conectividade", valor: 20_000_000, valorRotulo: "orçamento total da chamada" }),
+  ed("demo-ed-3", null, { fonte: "fapes", chaveFonte: "91/2026", orgao: "FAPES", titulo: "EDITAL FAPES Nº 91/2026 - DOUTORES EMPREENDEDORES (exemplo)", resumo: "Projetos de P&D conduzidos por doutores vinculados a ICTs do Espírito Santo.", link: "https://exemplo.test/fapes", pdfUrl: "https://exemplo.test/fapes/edital-91.pdf", tipo: "subvencao", publico: [], uf: "ES", tema: "Inovação", valor: null, valorRotulo: null }),
+  ed("demo-ed-4", 25, { fonte: "finep", chaveFonte: "demo-4", orgao: "FINEP", titulo: "Pesquisa clínica para hospitais universitários (exemplo)", resumo: "Apoio a ICTs para ensaios clínicos.", link: "https://exemplo.test/finep", pdfUrl: null, tipo: "subvencao", publico: ["ict"], uf: "BR", tema: "Saúde e Ciências da Vida", valor: null, valorRotulo: null }),
+];
 
-export const EDITAIS: Edital[] = [
-  {
-    id: "ed-1",
-    orgao: "Fundação de Amparo à Pesquisa (exemplo)",
-    numero: "Edital 14/2026 (fictício)",
-    objeto: "Apoio a startups e microempresas com soluções de inteligência artificial para o comércio local",
-    valor: 60000,
-    publico: "MEI, ME e startups com sede no ES",
-    regiao: "Espírito Santo",
-    prazo: d(18),
-    situacao: "aplicando",
-    origem: "radar",
-    cronograma: [
-      { etapa: "Inscrições", data: d(18) },
-      { etapa: "Resultado preliminar", data: d(48) },
-      { etapa: "Recursos", data: d(55) },
-      { etapa: "Resultado final", data: d(70) },
-    ],
-    documentos: ["Cartão CNPJ", "Certidão negativa federal", "Certidão FGTS", "Plano de trabalho", "Currículo da equipe"],
-    criterios: [
-      { nome: "Inovação da solução", peso: 30 },
-      { nome: "Impacto regional", peso: 25 },
-      { nome: "Capacidade da equipe", peso: 20 },
-      { nome: "Viabilidade comercial", peso: 15 },
-      { nome: "Contrapartida", peso: 10 },
-    ],
-    vedacoes: ["Empresas com débitos fiscais", "Projetos já financiados pelo mesmo programa"],
-    contrapartidas: ["10% do valor em horas de equipe"],
-    duvidas: ["MEI aberto há menos de 2 anos pode participar?", "Horas dos sócios valem como contrapartida?"],
-    requisitos: [
-      { id: "r1", texto: "Sede no Espírito Santo", eliminatorio: true, marcacao: "atende", pagina: 3, trecho: "empresas com sede no Estado do Espírito Santo", perfil: "Sede em Marilândia, ES" },
-      { id: "r2", texto: "Enquadramento como MEI, ME ou EPP", eliminatorio: true, marcacao: "atende", pagina: 3, trecho: "microempreendedores individuais, microempresas e empresas de pequeno porte", perfil: "MEI" },
-      { id: "r3", texto: "Certidões negativas válidas na inscrição", eliminatorio: true, marcacao: "verificar", pagina: 7, trecho: "certidões válidas na data da submissão", perfil: "Certidão FGTS vence antes do prazo" },
-      { id: "r4", texto: "Mínimo de 1 ano de abertura", eliminatorio: false, marcacao: "atende", pagina: 4, trecho: "constituída há pelo menos 12 meses", perfil: "Aberta em mar/2025" },
-      { id: "r5", texto: "Equipe com formação em tecnologia", eliminatorio: false, marcacao: "verificar", pagina: null, trecho: null, perfil: "Sem página citada na leitura" },
-    ],
-  },
-  {
-    id: "ed-2",
-    orgao: "Agência de Desenvolvimento (exemplo)",
-    numero: "Chamada 03/2026 (fictícia)",
-    objeto: "Digitalização de pequenos negócios do interior",
-    valor: 25000,
-    publico: "Empresas de tecnologia que atendam municípios do interior",
-    regiao: "Noroeste do ES",
-    prazo: d(6),
-    situacao: "em_analise",
-    origem: "link",
-    cronograma: [{ etapa: "Inscrições", data: d(6) }, { etapa: "Resultado", data: d(30) }],
-    documentos: ["Cartão CNPJ", "Portfólio", "Proposta técnica"],
-    criterios: [{ nome: "Proposta técnica", peso: 50 }, { nome: "Preço", peso: 30 }, { nome: "Experiência", peso: 20 }],
-    vedacoes: ["Consórcios"],
-    contrapartidas: [],
-    duvidas: ["Aceita atestado de cliente privado?"],
-    requisitos: [
-      { id: "r1", texto: "Atestado de capacidade técnica", eliminatorio: true, marcacao: "verificar", pagina: 5, trecho: "ao menos um atestado de capacidade técnica", perfil: "Pedir atestado à Padaria São José" },
-      { id: "r2", texto: "Atuação no interior", eliminatorio: false, marcacao: "atende", pagina: 2, trecho: "municípios com até 50 mil habitantes", perfil: "Marilândia e Colatina" },
-    ],
-  },
-  {
-    id: "ed-3",
-    orgao: "Programa Nacional de Inovação (exemplo)",
-    numero: "Edital 41/2026 (fictício)",
-    objeto: "Subvenção para empresas com faturamento acima de R$ 4,8 milhões",
-    valor: 400000,
-    publico: "Empresas de médio porte",
-    regiao: "Nacional",
-    prazo: d(25),
-    situacao: "descartado",
-    origem: "radar",
-    cronograma: [{ etapa: "Inscrições", data: d(25) }],
-    documentos: ["Balanço auditado"],
-    criterios: [{ nome: "Mérito", peso: 100 }],
-    vedacoes: ["MEI"],
-    contrapartidas: ["20% de contrapartida financeira"],
-    duvidas: [],
-    requisitos: [
-      { id: "r1", texto: "Faturamento anual acima de R$ 4,8 milhões", eliminatorio: true, marcacao: "nao_atende", pagina: 2, trecho: "receita bruta anual superior a R$ 4,8 milhões", perfil: "MEI" },
-    ],
-  },
-  {
-    id: "ed-4",
-    orgao: "Prefeitura Municipal (exemplo)",
-    numero: "Chamamento 07/2026 (fictício)",
-    objeto: "Soluções digitais para o atendimento ao cidadão",
-    valor: 18000,
-    publico: "Empresas locais",
-    regiao: "Marilândia",
-    prazo: d(-10),
-    situacao: "enviado",
-    origem: "pdf",
-    cronograma: [{ etapa: "Resultado", data: d(12) }],
-    documentos: ["Proposta", "Certidões"],
-    criterios: [{ nome: "Menor preço", peso: 100 }],
-    vedacoes: [],
-    contrapartidas: [],
-    duvidas: [],
-    requisitos: [
-      { id: "r1", texto: "Empresa sediada no município", eliminatorio: true, marcacao: "atende", pagina: 1, trecho: "sediadas no Município", perfil: "Sim" },
-    ],
-  },
+export const EXECUCOES_DEMO: ExecucaoRadar[] = [
+  { fonte: "fapes", ok: true, encontrados: 2, novos: 0, erro: null, criadoEm: ts(0, "06:00") },
+  { fonte: "finep", ok: true, encontrados: 2, novos: 1, erro: null, criadoEm: ts(0, "06:00") },
 ];
 
 export const PERFIL_GTM = {

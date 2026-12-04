@@ -8,8 +8,10 @@ import {
   integer,
   jsonb,
   pgEnum,
+  numeric,
   pgTable,
   primaryKey,
+  uniqueIndex,
   text,
   timestamp,
   uuid,
@@ -336,6 +338,53 @@ export const ideiasMarcadores = pgTable(
     criadoEm,
   },
   (t) => [primaryKey({ columns: [t.ideiaId, t.socioId] })],
+);
+
+/**
+ * Editais encontrados pelo radar (FAPES, FINEP…). O encaixe com o perfil da GTM é calculado na leitura,
+ * para acompanhar mudanças no cadastro da empresa. A situação é a decisão dos sócios.
+ */
+export const editais = pgTable(
+  "editais",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fonte: text("fonte").notNull(),
+    chaveFonte: text("chave_fonte").notNull(),
+    orgao: text("orgao").notNull(),
+    titulo: text("titulo").notNull(),
+    resumo: text("resumo").notNull().default(""),
+    link: text("link").notNull(),
+    pdfUrl: text("pdf_url"),
+    tipo: text("tipo").notNull().default("outro"),
+    publico: jsonb("publico").$type<string[]>().notNull().default([]),
+    uf: text("uf"),
+    tema: text("tema"),
+    prazo: timestamp("prazo", { withTimezone: true }),
+    valor: numeric("valor", { precision: 16, scale: 2, mode: "number" }),
+    valorRotulo: text("valor_rotulo"),
+    aberto: boolean("aberto").notNull().default(true),
+    situacao: text("situacao").notNull().default("nova"),
+    situacaoPor: uuid("situacao_por").references(() => socios.id, { onDelete: "set null" }),
+    situacaoEm: timestamp("situacao_em", { withTimezone: true }),
+    vistoEm: timestamp("visto_em", { withTimezone: true }).notNull().defaultNow(),
+    criadoEm,
+  },
+  (t) => [uniqueIndex("editais_fonte_chave_idx").on(t.fonte, t.chaveFonte), index("editais_prazo_idx").on(t.prazo)],
+);
+
+/** Cada execução do radar, por fonte: quantos achou, quantos novos e o erro, se houve. */
+export const radarExecucoes = pgTable(
+  "radar_execucoes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fonte: text("fonte").notNull(),
+    ok: boolean("ok").notNull(),
+    encontrados: integer("encontrados").notNull().default(0),
+    novos: integer("novos").notNull().default(0),
+    erro: text("erro"),
+    criadoEm,
+  },
+  (t) => [index("radar_execucoes_criado_idx").on(t.criadoEm)],
 );
 
 export const leadsRelacoes = relations(leads, ({ one, many }) => ({

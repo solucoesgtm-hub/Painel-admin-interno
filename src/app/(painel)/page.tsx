@@ -20,12 +20,12 @@ import { Avatar, CabecalhoCartao, Cartao, LinkIcone, cn, type Tom } from "@/comp
 import { Contagem } from "@/components/ui/contagem";
 import { ResumoDia, type CompromissoResumo, type DiaResumo } from "@/components/resumo-dia";
 import { lerCaixa, meiDoAno } from "@/lib/caixa";
-import { aprovacoesPendentes, certidoesGtm, editaisCadastrados, mensalidadesExemplo } from "@/lib/demonstracao";
+import { aprovacoesPendentes, certidoesGtm, mensalidadesExemplo } from "@/lib/demonstracao";
 import { FUSO, brl, dataCurta, diasEntre, hojeISO, paraData, pct, relativo, somarDias } from "@/lib/formato";
 import { AGENDA_GTM } from "@/lib/regras/agenda";
 import { mensalidadesDoMes, situacaoMensalidade } from "@/lib/regras/financeiro";
 import { ETAPAS, estaParado, type EtapaId } from "@/lib/regras/funil";
-import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios } from "@/lib/repositorio";
+import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios , listarEditaisRadar } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 import { fotoDoSocio } from "@/lib/regras/avatar";
 import { BotaoTexto } from "@/components/ui/botao-link";
@@ -85,8 +85,8 @@ export default async function Inicio() {
   const paraHoje = abertos.filter((l) => l.proximoPassoData === hoje);
   const parados = leads.filter((l) => estaParado(l.etapa, l.etapaDesde));
   const mensalidadesAtrasadas = mensalidades.filter((m) => situacaoMensalidade(m.vencimento, m.pagoEm) === "atrasado");
-  const editaisUrgentes = editaisCadastrados().filter(
-    (e) => ["em_analise", "aplicando"].includes(e.situacao) && diasEntre(hoje, e.prazo) >= 0 && diasEntre(hoje, e.prazo) <= 7,
+  const editaisUrgentes = (await listarEditaisRadar().catch(() => [])).filter(
+    (e) => e.situacao === "inscrever" && e.prazo !== null && diasEntre(hoje, e.prazo.slice(0, 10)) >= 0 && diasEntre(hoje, e.prazo.slice(0, 10)) <= 7,
   );
   const certidoes = certidoesGtm().filter((c) => diasEntre(hoje, c.validade) <= 15);
   const ano = Number(hoje.slice(0, 4));
@@ -104,7 +104,7 @@ export default async function Inicio() {
       acao: "Cobrar" });
   for (const e of editaisUrgentes)
     prioridades.push({ id: `edital-${e.id}`, tom: "alerta", icone: FileSearch, href: `/editais/${e.id}`,
-      titulo: `${e.numero} vence ${relativo(e.prazo)}`, detalhe: `${brl(e.valor)} · ${e.orgao}`, acao: "Abrir" });
+      titulo: `${e.titulo.slice(0, 70)} vence ${relativo(e.prazo!.slice(0, 10))}`, detalhe: e.valor !== null ? `${brl(e.valor)} · ${e.orgao}` : e.orgao, acao: "Abrir" });
   for (const c of certidoes) {
     const d = diasEntre(hoje, c.validade);
     prioridades.push({ id: `cert-${c.nome}`, tom: d < 0 ? "risco" : "alerta", icone: BadgeCheck, href: "/editais",

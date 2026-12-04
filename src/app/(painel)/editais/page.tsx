@@ -1,104 +1,101 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileSearch, FileUp, Link2, Radar, ShieldCheck } from "lucide-react";
-import { Botao, CabecalhoCartao, CabecalhoPagina, Cartao, EstadoVazio, Etiqueta, Tabela, Td, Th, Tr } from "@/components/ui/base";
-import { EtiquetaVereditoEdital, SITUACAO_EDITAL } from "./comum";
-import { certidoesGtm, editaisCadastrados } from "@/lib/demonstracao";
-import { brl, data, diasEntre, hojeISO } from "@/lib/formato";
-import { vereditoEdital } from "@/lib/regras/editais";
-import { buscarEmpresa, modoDemo } from "@/lib/repositorio";
+import { AlertTriangle, CheckCircle2, CircleHelp, Flag, Radar, ShieldCheck, Timer } from "lucide-react";
+import { CabecalhoPagina, Cartao, CabecalhoCartao, Metrica } from "@/components/ui/base";
+import { dataHora, data } from "@/lib/formato";
+import { avaliarEncaixe, diasAtePrazo, FONTES_EDITAIS, NOME_FONTE, ordenarEditais } from "@/lib/regras/radar-editais";
+import { buscarEmpresa, listarEditaisRadar, listarExecucoesRadar } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
+import { perfilDaEmpresa } from "./comum";
+import { BotaoBuscarAgora, ListaEditais } from "./lista";
 
 export const metadata: Metadata = { title: "Editais" };
 
 export default async function Editais() {
   await exigirSocio();
-  const hoje = hojeISO();
-  const empresa = await buscarEmpresa();
-  const editais = editaisCadastrados();
-  const certidoes = certidoesGtm();
-  const ordenados = [...editais].sort((a, b) => a.prazo.localeCompare(b.prazo));
-  const vazio = (v: string) => v || "Não cadastrado";
+  const [editais, execucoes, empresa] = await Promise.all([listarEditaisRadar(), listarExecucoesRadar(), buscarEmpresa()]);
+  const perfil = perfilDaEmpresa(empresa);
+  const agora = new Date();
+
+  // Fora da lista oficial e sem decisão dos sócios, o edital some da tela (fica guardado no banco).
+  const visiveis = editais.filter((e) => e.aberto || ["acompanhando", "inscrever", "enviado"].includes(e.situacao));
+  const itens = ordenarEditais(visiveis.map((e) => ({ ...e, encaixe: avaliarEncaixe(e, perfil, agora) })));
+  const ativos = itens.filter((i) => i.situacao !== "descartado");
+  const encaixa = ativos.filter((i) => i.encaixe.nivel === "encaixa").length;
+  const talvez = ativos.filter((i) => i.encaixe.nivel === "talvez").length;
+  const inscrever = ativos.filter((i) => i.situacao === "inscrever").length;
+  const proximos = ativos.filter((i) => {
+    const d = diasAtePrazo(i.prazo, agora);
+    return i.encaixe.nivel !== "nao" && d !== null && d >= 0 && d <= 15;
+  }).length;
 
   return (
     <>
-      <CabecalhoPagina titulo="Triagem de editais"
-        descricao="Cada requisito é comparado ao Perfil GTM com página e trecho do edital. Sem página citada, fica como Verificar."
-        acoes={<>
-          <Botao variante="secundario" icone={Link2} disabled title="Disponível na Fase 3">Por link</Botao>
-          <Botao icone={FileUp} disabled title="Disponível na Fase 3">Enviar PDF</Botao>
-        </>} />
+      <CabecalhoPagina
+        titulo="Busca de editais"
+        descricao="O radar lê todo dia as chamadas abertas da FAPES e da FINEP e compara cada uma com o perfil da GTM. Confira sempre o edital oficial antes de se inscrever."
+        acoes={<BotaoBuscarAgora />}
+      />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_320px]">
-        <Cartao className="animate-surgir">
-          <CabecalhoCartao titulo="Editais" descricao={editais.length ? `${editais.length} na lista · ordenados pelo prazo` : "Nenhum edital na triagem"} />
-          {editais.length === 0 ? (
-            <EstadoVazio icone={FileSearch} titulo="Nenhum edital ainda" texto="Os editais aparecem aqui quando a leitura por link ou PDF e o radar semanal forem ligados." />
-          ) : (
-          <Tabela rotulo="Lista de editais">
-            <thead><tr><Th>Edital</Th><Th>Situação</Th><Th>Veredito</Th><Th>Prazo</Th><Th className="text-right">Valor</Th></tr></thead>
-            <tbody>
-              {ordenados.map((e) => {
-                const dias = diasEntre(hoje, e.prazo);
-                return (
-                  <Tr key={e.id}>
-                    <Td className="max-w-sm">
-                      <Link href={`/editais/${e.id}`} className="font-medium hover:text-azul-escuro">{e.numero}</Link>
-                      <p className="line-clamp-1 text-xs text-tinta-3">{e.orgao}</p>
-                      {e.origem === "radar" && <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-azul-escuro"><Radar aria-hidden className="size-3" />Encontrado pelo radar</span>}
-                    </Td>
-                    <Td><Etiqueta tom={SITUACAO_EDITAL[e.situacao].tom}>{SITUACAO_EDITAL[e.situacao].nome}</Etiqueta></Td>
-                    <Td><EtiquetaVereditoEdital v={vereditoEdital(e.requisitos)} /></Td>
-                    <Td>
-                      <p className="numeros text-[13px]">{data(e.prazo)}</p>
-                      <p className={`text-xs ${dias < 0 ? "text-tinta-3" : dias <= 7 ? "font-medium text-risco" : "text-tinta-3"}`}>{dias < 0 ? "Encerrado" : `faltam ${dias} dias`}</p>
-                    </Td>
-                    <Td className="numeros text-right">{brl(e.valor)}</Td>
-                  </Tr>
-                );
-              })}
-            </tbody>
-          </Tabela>
-          )}
-        </Cartao>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metrica className="animate-surgir escala-1" rotulo="Encaixam" valor={encaixa} icone={CheckCircle2} tom="ok" detalhe="Sem impedimento nem ponto de atenção" />
+        <Metrica className="animate-surgir escala-2" rotulo="Talvez" valor={talvez} icone={CircleHelp} tom="alerta" detalhe="Pedem conferência no edital" />
+        <Metrica className="animate-surgir escala-3" rotulo="Vamos nos inscrever" valor={inscrever} icone={Flag} tom="azul" detalhe="Escolhidos pelos sócios" />
+        <Metrica className="animate-surgir escala-4" rotulo="Prazo em até 15 dias" valor={proximos} icone={Timer} tom={proximos ? "risco" : "neutro"} detalhe="Entre os que encaixam ou talvez" />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_320px]">
+        <ListaEditais itens={itens} agora={agora.toISOString()} />
 
         <div className="space-y-4">
           <Cartao className="animate-surgir escala-2">
-            <CabecalhoCartao titulo="Perfil GTM" descricao="Base da comparação de requisitos · vem de Nossa empresa" />
+            <CabecalhoCartao titulo="Radar" descricao="Todo dia às 6h, e quando um sócio clica em Buscar agora" />
+            <ul className="divide-y divide-areia">
+              {FONTES_EDITAIS.map((f) => {
+                const x = execucoes.find((e) => e.fonte === f);
+                return (
+                  <li key={f} className="flex items-start gap-3 px-5 py-3.5 text-sm">
+                    {!x ? (
+                      <Radar aria-hidden className="mt-0.5 size-4 shrink-0 text-tinta-3" />
+                    ) : x.ok ? (
+                      <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />
+                    ) : (
+                      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-risco" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-medium text-tinta">{NOME_FONTE[f]}</p>
+                      <p className="text-[13px] text-tinta-3">
+                        {!x
+                          ? "Ainda não buscou."
+                          : x.ok
+                            ? `${dataHora(x.criadoEm)} · ${x.encontrados} abertos, ${x.novos} ${x.novos === 1 ? "novo" : "novos"}`
+                            : `Falhou em ${dataHora(x.criadoEm)}: ${x.erro ?? "erro"}`}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Cartao>
+
+          <Cartao className="animate-surgir escala-3">
+            <CabecalhoCartao titulo="Perfil usado no encaixe" descricao="Vem de Nossa empresa" />
             <dl className="space-y-3 p-5 text-sm">
-              <div><dt className="text-xs text-tinta-3">Atividade principal</dt><dd>{vazio(empresa.atividadePrincipal)}</dd></div>
-              <div className="flex gap-6">
-                <div><dt className="text-xs text-tinta-3">Abertura</dt><dd>{empresa.abertura ? data(empresa.abertura) : "Não cadastrada"}</dd></div>
-                <div><dt className="text-xs text-tinta-3">Município</dt><dd>{vazio(empresa.municipio)}</dd></div>
-              </div>
-              <div>
-                <dt className="mb-1.5 text-xs text-tinta-3">Certidões</dt>
-                <dd>
-                  {certidoes.length === 0 ? (
-                    <p className="text-[13px] text-tinta-3">Nenhuma certidão cadastrada ainda.</p>
-                  ) : (
-                  <ul className="space-y-1.5">
-                    {certidoes.map((c) => {
-                      const dias = diasEntre(hoje, c.validade);
-                      return (
-                        <li key={c.nome} className="flex items-center justify-between gap-2">
-                          <span className="text-[13px]">{c.nome}</span>
-                          <Etiqueta tom={dias < 0 ? "risco" : dias <= 15 ? "alerta" : "ok"}>{dias < 0 ? "Vencida" : `até ${data(c.validade).slice(0, 5)}`}</Etiqueta>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  )}
-                </dd>
-              </div>
+              <div className="flex justify-between gap-3"><dt className="text-tinta-3">Porte</dt><dd className="font-medium">MEI</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-tinta-3">Sede</dt><dd className="text-right font-medium">{empresa.municipio || "—"} · {perfil.uf}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-tinta-3">Abertura</dt><dd className="font-medium">{empresa.abertura ? data(empresa.abertura) : "Não cadastrada"}</dd></div>
+              <div><dt className="text-tinta-3">Atividade</dt><dd className="mt-0.5">{empresa.atividadePrincipal || "Não cadastrada"}</dd></div>
+              <div><dt className="text-tinta-3">Temas que contam a favor</dt><dd className="mt-0.5 text-tinta-2">IA, software, digital, automação, atendimento, startups, comércio e varejo</dd></div>
             </dl>
+            <div className="border-t border-areia px-5 py-3">
+              <Link href="/empresa" className="inline-flex min-h-11 items-center text-sm font-medium text-azul-escuro hover:underline">Editar Nossa empresa</Link>
+            </div>
           </Cartao>
-          <Cartao className="animate-surgir escala-3 p-5">
-            <p className="flex items-center gap-2 text-sm font-semibold"><Radar aria-hidden className="size-4 text-azul-escuro" />Radar semanal</p>
-            <p className="mt-1 text-sm text-tinta-3">Vai verificar a lista de páginas de editais toda segunda às 06:00 e enviar os novos para a Caixa de aprovações.</p>
-            <p className="mt-3 text-xs text-tinta-2">{modoDemo ? "Demonstração: última execução há 2 dias · 2 novos" : "Ainda não ligado."}</p>
-          </Cartao>
-          <p className="flex gap-2 px-1 text-xs text-tinta-3"><ShieldCheck aria-hidden className="size-4 shrink-0 text-ok" />A leitura com IA nunca envia nada ao órgão: toda inscrição é feita por um sócio.</p>
+
+          <p className="flex gap-2 px-1 text-xs text-tinta-3">
+            <ShieldCheck aria-hidden className="size-4 shrink-0 text-ok" />
+            O radar só lê páginas públicas dos órgãos. Nenhuma inscrição é feita pelo painel: quem se inscreve é um sócio.
+          </p>
         </div>
       </div>
     </>

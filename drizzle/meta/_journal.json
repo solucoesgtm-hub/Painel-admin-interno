@@ -92,6 +92,13 @@
       "when": 1795002282012,
       "tag": "0012_contrato_documento_ideias",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796424226022,
+      "tag": "0013_editais_radar",
+      "breakpoints": true
     }
   ]
 }
