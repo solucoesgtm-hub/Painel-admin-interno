@@ -3,7 +3,7 @@
 // Sem ela, o Hub roda em modo demonstração com dados fictícios em memória.
 import "server-only";
 import { cache } from "react";
-import { CONTRATOS, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
+import { CONTRATOS, MUSE_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
 import type { DadosEvento } from "./regras/agenda";
 import { MINUTOS_PARA_APAGAR, podeApagar, type Mensagem } from "./regras/chat";
 import { EMPRESA_VAZIA, type ContratoCliente, type DadosContrato, type DadosEmpresa } from "./regras/empresa";
@@ -11,6 +11,7 @@ import { nomeEtapa, type DadosEditarLead, type DadosNovoLead, type EtapaId } fro
 import { inicioDoMes, type ConteudoPlanoIA, type PlanoIASalvo } from "./regras/ia";
 import type { DadosItem, Lembrete } from "./regras/lembretes";
 import type { Ideia, Marcador } from "./regras/ideias";
+import type { EdicaoMuse, RelatorioMuse, TurnoMuse } from "./regras/muse";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
 import {
   calcularPontuacao,
@@ -52,6 +53,7 @@ type Memoria = {
   projetos?: ProjetoSalvo[];
   fotos?: Record<string, { foto: string; em: string }>;
   ideias?: Ideia[];
+  muse?: RelatorioMuse[];
 };
 const g = globalThis as unknown as { __gtmMemoria?: Memoria };
 function memoria(): Memoria {
@@ -77,6 +79,7 @@ function memoria(): Memoria {
     observacoes: "",
   }));
   m.eventos ??= structuredClone(EVENTOS);
+  m.muse ??= structuredClone(MUSE_DEMO);
   m.ideias ??= [
     {
       id: "id-demo-1",
@@ -1193,4 +1196,40 @@ export async function excluirIdeia(ideia: { id: string; titulo: string }, socio:
     return;
   }
   await (await consultasIdeias()).excluirIdeia(ideia.id, socio.id, ideia.titulo);
+}
+
+/* ---------------- Relatórios da Muse ---------------- */
+async function consultasMuse() {
+  return import("@/db/consultas/muse");
+}
+
+/** Envios (data + turno) dos últimos 30 dias, do mais novo para o mais antigo. */
+export async function listarEdicoesMuse(): Promise<EdicaoMuse[]> {
+  if (modoDemo) {
+    const mapa = new Map<string, EdicaoMuse>();
+    for (const r of memoria().muse ?? []) {
+      const e = mapa.get(`${r.data}|${r.turno}`) ?? { data: r.data, turno: r.turno, total: 0, naoLidos: 0 };
+      e.total++;
+      if (!r.lido) e.naoLidos++;
+      mapa.set(`${r.data}|${r.turno}`, e);
+    }
+    return [...mapa.values()].sort((a, b) => b.data.localeCompare(a.data) || b.turno.localeCompare(a.turno));
+  }
+  return (await consultasMuse()).listarEdicoes();
+}
+
+export async function listarRelatoriosMuse(data: string, turno: TurnoMuse): Promise<RelatorioMuse[]> {
+  if (modoDemo) return (memoria().muse ?? []).filter((r) => r.data === data && r.turno === turno);
+  return (await consultasMuse()).listarRelatorios(data, turno);
+}
+
+export async function marcarRelatoriosMuseLidos(data: string, turno: TurnoMuse, socio: { id: string; nome: string; email: string }, descricao: string) {
+  if (modoDemo) {
+    for (const r of memoria().muse ?? []) {
+      if (r.data === data && r.turno === turno && !r.lido) Object.assign(r, { lido: true, lidoPor: socio.email });
+    }
+    registrar(socio.nome, "editou", "muse_relatorio", descricao);
+    return;
+  }
+  await (await consultasMuse()).marcarLidos(data, turno, socio, descricao);
 }

@@ -3,6 +3,7 @@
 import { hojeISO, somarDias } from "../formato";
 import type { EtapaId } from "../regras/funil";
 import type { Requisito } from "../regras/editais";
+import type { RelatorioMuse } from "../regras/muse";
 import type { Veredito } from "../regras/pontuacao";
 
 const H = hojeISO();
@@ -412,4 +413,39 @@ export const MENSAGENS_DEMO = [
   { id: "msg2", autorId: "s-gabriel", texto: "Boa! Levo o tablet com a demo do agente de agendamento.", apagada: false, em: ts(0, "08:15") },
   { id: "msg3", autorId: "s-mateus", texto: "A certidão do FGTS vence em 9 dias. Renovo hoje à tarde antes de enviar o edital.", apagada: false, em: ts(0, "08:40") },
   { id: "msg4", autorId: "s-thalis", texto: "Perfeito. A proposta da Academia Movimento sai amanhã cedo.", apagada: false, em: ts(0, "08:42") },
+];
+
+// ---------- Relatórios da Muse (fictícios) ----------
+const rel = (id: string, dias: number, turno: RelatorioMuse["turno"], tipo: RelatorioMuse["tipo"], resumo: string, itens: RelatorioMuse["itens"], metricas: Record<string, number>, lido = false): RelatorioMuse => ({
+  id, data: d(dias), turno, tipo, resumo, itens, metricas, lido, lidoPor: lido ? "thalis@exemplo.test" : null, atualizadoEm: ts(dias, turno === "manha" ? "09:04" : "16:03"),
+});
+const item = (titulo: string, extra: Partial<RelatorioMuse["itens"][number]> = {}): RelatorioMuse["itens"][number] => ({
+  titulo, categoria: null, prioridade: null, resumo: null, link: null, quando: null, status: null, rascunho: null, metricas: null, ...extra,
+});
+export const MUSE_DEMO: RelatorioMuse[] = [
+  rel("mu1", 0, "manha", "email", "Três e-mails pedem resposta hoje; um é de cliente esperando orçamento há 2 dias.", [
+    item("Orçamento do atendente — Padaria São José (exemplo)", { categoria: "cliente", prioridade: "alta", status: "sem resposta há 2 dias", resumo: "A dona pediu o valor do plano com agenda integrada.", rascunho: "Olá! Segue o valor do plano com agenda integrada. Posso passar aí amanhã para mostrar?" }),
+    item("Edital de inovação municipal (exemplo)", { categoria: "edital", prioridade: "alta", resumo: "Prazo de envio termina na sexta. Pede certidão do FGTS atualizada." }),
+    item("Boleto do provedor de hospedagem (exemplo)", { categoria: "cobranca", prioridade: "media", resumo: "Vence em 5 dias." }),
+    item("Newsletter de fornecedor (exemplo)", { categoria: "fornecedor", prioridade: "baixa" }),
+  ], { recebidos: 12, sem_resposta: 3, clientes: 1, editais: 1 }),
+  rel("mu2", 0, "manha", "postagens", "Dois posts agendados para hoje e um publicado ontem à noite.", [
+    item("Instagram — feed (exemplo)", { status: "agendado", quando: `${d(0)}T12:00:00-03:00`, resumo: "Carrossel: 3 sinais de que seu comércio perde clientes no WhatsApp." }),
+    item("Facebook — página (exemplo)", { status: "publicado", quando: `${d(-1)}T19:30:00-03:00`, link: "https://exemplo.test/post/1" }),
+  ], { agendados: 2, publicados: 1, falhas: 0 }),
+  rel("mu3", 0, "manha", "redes", "Alcance subiu 18% em relação a ontem, puxado pelo carrossel de dicas.", [
+    item("Instagram", { categoria: "instagram", metricas: { alcance: 1240, curtidas: 86, seguidores_novos: 7 } }),
+    item("Facebook", { categoria: "facebook", metricas: { alcance: 310, curtidas: 12 } }),
+    item("Comentário sem resposta no carrossel (exemplo)", { categoria: "pede resposta", prioridade: "media", resumo: "Pergunta se o atendente funciona aos domingos." }),
+  ], { alcance: 1550, curtidas: 98, comentarios: 9, seguidores_novos: 7 }),
+  rel("mu4", 0, "manha", "anuncios", "Uma campanha ativa e uma nova aguardando aprovação.", [
+    item("Campanha: Atendente para clínicas (exemplo)", { status: "ativa", metricas: { gasto: 18.4, cliques: 41, ctr: 1.8, custo_por_resultado: 6.13 } }),
+    item("Campanha: Pet shops da região (exemplo)", { status: "aguardando aprovação", prioridade: "alta", resumo: "Público: donos de pet shop num raio de 15 km. Verba diária R$ 15 por 7 dias.", link: "https://exemplo.test/criativo/2" }),
+  ], { gasto: 18.4, impressoes: 2280, cliques: 41, ctr: 1.8, cpc: 0.45 }),
+  rel("mu5", 0, "manha", "sugestoes", "Duas ideias de post para a semana.", [
+    item("Post: antes e depois do atendimento (exemplo)", { rascunho: "Antes: cliente esperando resposta por horas. Depois: resposta em segundos, mesmo de madrugada." }),
+    item("Ajuste: pausar anúncio com CTR abaixo de 1% (exemplo)", { prioridade: "baixa" }),
+  ], {}),
+  rel("mu6", -1, "tarde", "email", "Nada novo.", [], {}, true),
+  rel("mu7", -1, "tarde", "redes", "Movimento normal à tarde.", [], { alcance: 820, curtidas: 41 }, true),
 ];

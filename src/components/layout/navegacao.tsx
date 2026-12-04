@@ -21,6 +21,7 @@ import {
   LogOut,
   Menu,
   Mail,
+  Newspaper,
   MessagesSquare,
   Package,
   Search,
@@ -53,6 +54,7 @@ export const GRUPOS: Grupo[] = [
       { href: "/email", nome: "E-mail", icone: Mail },
       { href: "/lembretes", nome: "Lembretes", icone: ListChecks },
       { href: "/ideias", nome: "Ideias", icone: Lightbulb },
+      { href: "/muse", nome: "Relatórios da Muse", curto: "Muse", icone: Newspaper },
     ],
   },
   {
