@@ -2,16 +2,20 @@
 // Tudo aqui é puro (sem rede nem banco) e tem testes em radar-editais.test.ts.
 import { z } from "zod";
 
-export const FONTES_EDITAIS = ["fapes", "finep"] as const;
+export const FONTES_EDITAIS = ["fapes", "finep", "cnpq", "bndes"] as const;
 export type FonteEdital = (typeof FONTES_EDITAIS)[number];
-export const NOME_FONTE: Record<FonteEdital, string> = { fapes: "FAPES", finep: "FINEP" };
+export const NOME_FONTE: Record<FonteEdital, string> = { fapes: "FAPES", finep: "FINEP", cnpq: "CNPq", bndes: "BNDES" };
 
-/** Subvenção = dinheiro sem devolução; crédito = financiamento a devolver; investimento = aporte/aceleração. */
-export const TIPOS_EDITAL = ["subvencao", "investimento", "credito", "premio", "outro"] as const;
+/**
+ * Subvenção = dinheiro sem devolução; crédito = financiamento a devolver; investimento = aporte/aceleração;
+ * contratação = o órgão compra o teste ou o desenvolvimento de uma solução inovadora (CPSI, Lei Complementar 182/2021).
+ */
+export const TIPOS_EDITAL = ["subvencao", "investimento", "contratacao", "credito", "premio", "outro"] as const;
 export type TipoEdital = (typeof TIPOS_EDITAL)[number];
 export const NOME_TIPO_EDITAL: Record<TipoEdital, string> = {
   subvencao: "Subvenção",
   investimento: "Investimento e aceleração",
+  contratacao: "Contratação de solução",
   credito: "Crédito",
   premio: "Prêmio e apoio",
   outro: "Outro",
@@ -236,6 +240,8 @@ export function avaliarEncaixe(e: Pick<EditalEncontrado, "titulo" | "resumo" | "
 
   if (e.tipo === "subvencao") motivos.push({ tipo: "bom", texto: "Subvenção: recurso sem devolução." });
   if (e.tipo === "investimento") motivos.push({ tipo: "bom", texto: "Investimento ou aceleração." });
+  if (e.tipo === "contratacao") motivos.push({ tipo: "bom", texto: "Contratação de solução inovadora: o órgão paga pelo teste ou desenvolvimento." });
+  if (e.tipo === "contratacao" && !e.prazo) motivos.push({ tipo: "atencao", texto: "Desafio em andamento sem prazo na lista: confira no link se ainda recebe propostas." });
 
   const nivel: NivelEncaixe = motivos.some((m) => m.tipo === "impeditivo") ? "nao" : motivos.some((m) => m.tipo === "atencao") ? "talvez" : "encaixa";
   const ordem = { impeditivo: 0, atencao: 1, bom: 2 };

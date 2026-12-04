@@ -33,7 +33,7 @@ export default async function Editais() {
     <>
       <CabecalhoPagina
         titulo="Busca de editais"
-        descricao="O radar lê todo dia as chamadas abertas da FAPES e da FINEP e compara cada uma com o perfil da GTM. Confira sempre o edital oficial antes de se inscrever."
+        descricao="O radar lê todo dia as chamadas abertas da FAPES, FINEP, CNPq e BNDES e compara cada uma com o perfil da GTM. Confira sempre o edital oficial antes de se inscrever."
         acoes={<BotaoBuscarAgora />}
       />
 
@@ -68,7 +68,7 @@ export default async function Editais() {
                         {!x
                           ? "Ainda não buscou."
                           : x.ok
-                            ? `${dataHora(x.criadoEm)} · ${x.encontrados} abertos, ${x.novos} ${x.novos === 1 ? "novo" : "novos"}`
+                            ? `${dataHora(x.criadoEm)} · ${x.encontrados} ${x.encontrados === 1 ? "aberto" : "abertos"},${x.novos} ${x.novos === 1 ? "novo" : "novos"}`
                             : `Falhou em ${dataHora(x.criadoEm)}: ${x.erro ?? "erro"}`}
                       </p>
                     </div>

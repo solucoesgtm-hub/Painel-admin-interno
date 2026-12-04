@@ -81,7 +81,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
               </a>
             )}
             <a href={e.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-azul-escuro hover:underline">
-              <ExternalLink aria-hidden className="size-4" /> Página da {NOME_FONTE[e.fonte]}<span className="sr-only"> (abre em nova aba)</span>
+              <ExternalLink aria-hidden className="size-4" /> Página oficial ({NOME_FONTE[e.fonte]})<span className="sr-only"> (abre em nova aba)</span>
             </a>
           </div>
         </div>
@@ -90,7 +90,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           <Cartao className="animate-surgir escala-2">
-            <CabecalhoCartao titulo="Resumo" descricao={`Texto publicado pela ${NOME_FONTE[e.fonte]}`} />
+            <CabecalhoCartao titulo="Resumo" descricao={`Texto da página oficial (${NOME_FONTE[e.fonte]})`} />
             <div className="space-y-4 p-5 sm:p-6">
               <p className="whitespace-pre-line text-[15px] leading-relaxed text-tinta-2">{e.resumo || "A fonte não publicou resumo na lista. Abra o edital oficial."}</p>
               {e.publico.length > 0 && (

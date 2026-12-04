@@ -20,6 +20,12 @@
 - Financeiro: guardar o extrato no Neon (hoje é lido do banco com cache de 5 min) e conciliação manual das entradas que não batem sozinhas.
 - Guardar no Neon as mensagens recebidas pelo webhook do WhatsApp e enviar pela caixa de aprovações.
 
+## Busca de editais: fontes sem leitor
+- Sebrae: não há lista única de editais abertos; cada estado publica PDFs avulsos. Caminho possível: plataforma Sebrae Startups ou portal Catalisa, se abrirem uma lista legível.
+- InovAtiva: o "Painel de Oportunidades" mistura eventos e chamadas antigas, sem prazo. Rever quando abrir um novo ciclo do InovAtiva Brasil.
+- Centelha: a lista "Inscrições abertas" da página inicial fica escondida e desatualizada. O Centelha ES sai no edital da FAPES, que já é lido.
+- BNDES: a lista de desafios não traz prazo; o encaixe marca "conferir no link".
+
 ## Decisões em aberto
 - Fora do bloco comercial (leads, diagnóstico, análise), da empresa e dos contratos, as telas ainda usam dados de demonstração mesmo com o Neon ligado: financeiro (o extrato vem do banco quando o Inter está ligado), editais, produtos e automação. A agenda usa o Google quando a credencial existir. No Início, só leads e próximos passos são reais.
 - Não há como excluir um lead pela tela (decidir se será exclusão ou arquivamento).

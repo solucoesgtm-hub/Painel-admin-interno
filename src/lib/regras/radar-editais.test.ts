@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { converterFinep } from "../editais/fontes/finep";
 import { lerPaginaFapes } from "../editais/fontes/fapes";
+import { desembrulharLink, lerPaginaBndes } from "../editais/fontes/bndes";
+import { lerPaginaCnpq } from "../editais/fontes/cnpq";
 import { avaliarEncaixe, diasAtePrazo, lerPrazo, lerReais, lerValor, ordenarEditais, PERFIL_GTM_PADRAO, textoLimpo, type EditalEncontrado } from "./radar-editais";
 
 const AGORA = new Date("2026-12-04T12:00:00-03:00");
@@ -109,5 +111,52 @@ describe("radar de editais — fontes", () => {
       pdfUrl: "https://fapes.es.gov.br/media/Editais/edital_7.pdf?v=1", prazo: "2027-01-20T23:59:00-03:00", tema: "Inovação",
     });
     expect(lerPaginaFapes("<html>sem lista</html>", "x")).toEqual([]);
+  });
+});
+
+describe("radar de editais — CNPq e BNDES", () => {
+  it("CNPq: lê título, PDF da chamada, fim das inscrições e público", () => {
+    const item = (n: number, titulo: string, texto: string, inscricoes: string) => `<div class="item visualIEFloatFix">
+      <h2 class="headline"><a class="summary url" href="https://exemplo.test/cnpq/chamada-${n}">${titulo}</a></h2>
+      <div id="parent-fieldname-text"><p style="text-align: justify;">${texto}</p>
+      <ul><li><a class="internal-link" href="https://exemplo.test/cnpq/chamada_${n}.pdf">Chamada</a></li>
+      <li><a href="https://exemplo.test/cnpq/anexo_${n}.pdf">Anexo I</a></li></ul>
+      <ul><li><strong>Inscri&#xE7;&#xF5;es:</strong> ${inscricoes}</li></ul></div></div>`;
+    const html = `<div id="content-core">
+      ${item(5, "Chamada CNPq N&#xBA; 5/2026 - Exemplo para startups", "Apoio a startups e microempresas com soluções de software.", "01/11/2026 a 15/01/2027")}
+      ${item(6, "Chamada CNPq Nº 6/2026 - Exemplo acadêmico", "O CNPq convida Instituições Científicas, Tecnológicas e de Inovação (ICT) a apresentarem propostas.", "01/12/2026 a 20/12/2026")}
+      ${item(7, "Chamada CNPq Nº 7/2026 - Encerrada", "Exemplo de chamada já encerrada.", "01/09/2026 a 01/10/2026")}
+    </div>`;
+    const lista = lerPaginaCnpq(html, AGORA);
+    expect(lista).toHaveLength(2);
+    expect(lista[0]).toMatchObject({
+      fonte: "cnpq", chaveFonte: "5/2026", titulo: "Chamada CNPq Nº 5/2026 - Exemplo para startups", uf: "BR",
+      pdfUrl: "https://exemplo.test/cnpq/chamada_5.pdf", prazo: "2027-01-15T23:59:00-03:00", link: "https://exemplo.test/cnpq/chamada-5",
+    });
+    expect(lista[0]!.publico).toEqual(expect.arrayContaining(["startup", "micro"]));
+    expect(lista[1]!.publico).toEqual(["ict"]);
+    expect(avaliarEncaixe(lista[1]!, PERFIL_GTM_PADRAO, AGORA).nivel).toBe("nao");
+    expect(lerPaginaCnpq("<html>sem lista</html>", AGORA)).toEqual([]);
+  });
+
+  it("BNDES: lê só os desafios em andamento e desembrulha o link", () => {
+    const html = `<h3><span>Chamadas em andamento</span></h3>
+      <h4 dir="ltr">CPSI N&#xBA;&nbsp;002/2026 – Desafio de exemplo com IA</h4>
+      <p dir="ltr">Contratação de teste de solução inovadora de inteligência artificial, com investimento total de até R$300 mil.</p>
+      <p dir="ltr"><a href="https://bra01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexemplo.test%2Fdesafio-ia&amp;data=x">Acesse aqui o link</a></p>
+      <h3><span>Chamadas já realizadas</span></h3>
+      <h4>CPSI Nº 01/2024 - Desafio antigo</h4><p>Já encerrado.</p>`;
+    const lista = lerPaginaBndes(html);
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({
+      fonte: "bndes", chaveFonte: "cpsi-2/2026", tipo: "contratacao", uf: "BR", link: "https://exemplo.test/desafio-ia",
+      valor: 300_000, publico: ["startup", "empresa"],
+    });
+    const enc = avaliarEncaixe(lista[0]!, PERFIL_GTM_PADRAO, AGORA);
+    expect(enc.nivel).toBe("talvez");
+    expect(enc.motivos.some((m) => /Contratação de solução/.test(m.texto))).toBe(true);
+    expect(avaliarEncaixe({ ...lista[0]!, prazo: "2027-01-10T23:59:00-03:00" }, PERFIL_GTM_PADRAO, AGORA).nivel).toBe("encaixa");
+    expect(desembrulharLink("https://exemplo.test/direto")).toBe("https://exemplo.test/direto");
+    expect(lerPaginaBndes("<html>sem seção</html>")).toEqual([]);
   });
 });

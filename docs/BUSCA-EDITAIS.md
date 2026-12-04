@@ -37,7 +37,11 @@ de funcionalidade. Não copiamos código, dados nem textos dele: buscamos direto
 
 ## Etapas
 1. Tabela `editais` no Neon (migração Drizzle), radar com FAPES e FINEP, encaixe por regras, lista e ficha.
-2. Demais fontes (Sebrae, CNPq, BNDES, aceleração).
+2. Demais fontes. Feito: CNPq (página "Abertas para Submissão") e BNDES (desafios CPSI em andamento,
+   tipo "Contratação de solução"). Ficaram de fora, sem lista de chamadas abertas que dê para ler
+   (ver `docs/PENDENCIAS.md`): Sebrae (editais em PDFs soltos por estado), InovAtiva (o painel mistura
+   eventos e itens antigos) e Centelha (o do ES é da FAPES, que o radar já lê). Seleção de gestores de
+   fundo do BNDES também fica de fora: não é para empresas.
 3. Análise com IA sob pedido e prazos na Agenda.
 4. Depois: alertas por notificação, licitações (PNCP).
 

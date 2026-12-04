@@ -108,7 +108,7 @@ export function ListaEditais({ itens, agora }: { itens: ItemLista[]; agora: stri
         <EstadoVazio
           icone={FileSearch}
           titulo={itens.length === 0 ? "Nenhum edital ainda" : "Nada com esses filtros"}
-          texto={itens.length === 0 ? "Clique em Buscar agora para trazer os editais abertos da FAPES e da FINEP." : "Troque o filtro de encaixe ou limpe a busca."}
+          texto={itens.length === 0 ? "Clique em Buscar agora para trazer os editais abertos da FAPES, FINEP, CNPq e BNDES." : "Troque o filtro de encaixe ou limpe a busca."}
         />
       ) : (
         <ul className="divide-y divide-areia">

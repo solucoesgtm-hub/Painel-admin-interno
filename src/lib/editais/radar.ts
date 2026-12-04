@@ -3,12 +3,16 @@ import "server-only";
 // a falha fica registrada e aparece na tela de Editais.
 import type { EditalEncontrado, FonteEdital } from "@/lib/regras/radar-editais";
 import { modoDemo, registrarFalhaRadar, salvarRadar } from "@/lib/repositorio";
+import { buscarBndes } from "./fontes/bndes";
+import { buscarCnpq } from "./fontes/cnpq";
 import { buscarFapes } from "./fontes/fapes";
 import { buscarFinep } from "./fontes/finep";
 
 const LEITORES: Record<FonteEdital, () => Promise<EditalEncontrado[]>> = {
   fapes: () => buscarFapes(),
   finep: () => buscarFinep(),
+  cnpq: () => buscarCnpq(),
+  bndes: () => buscarBndes(),
 };
 
 export type ResultadoRadar = { fonte: FonteEdital; ok: boolean; encontrados: number; novos: number; erro?: string };
