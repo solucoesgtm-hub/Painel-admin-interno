@@ -3,6 +3,7 @@
 // Tudo puro, com testes em analise-edital.test.ts.
 import { z } from "zod";
 import { normalizarMarcacao, vereditoEdital, type Requisito, type VereditoEdital } from "./editais";
+import { datasDoResultado } from "./acompanhamento-edital";
 import type { EditalRadar } from "./radar-editais";
 
 /* ---------------- Formato da resposta (saída estruturada) ---------------- */
@@ -116,16 +117,16 @@ export function vereditoDaAnalise(a: AnaliseEdital): VereditoEdital {
 }
 
 /* ---------------- Agenda ---------------- */
-export type DataAgenda = { data: string; titulo: string; origem: "prazo" | "cronograma" };
+export type DataAgenda = { data: string; titulo: string; origem: "prazo" | "cronograma" | "acompanhamento" };
 
 /** Data (AAAA-MM-DD) em Brasília de um instante ISO. */
 const dataBrasilia = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 /**
- * Datas do edital que podem ir para a Agenda: o prazo do radar e as etapas do cronograma da análise
- * com data exata. Só datas de hoje em diante, sem repetir a mesma etapa no mesmo dia.
+ * Datas do edital que podem ir para a Agenda: o prazo do radar, as etapas do cronograma da análise
+ * com data exata e as datas do acompanhamento (resultado, recurso, assinatura). Só datas de hoje em diante, sem repetir a mesma etapa no mesmo dia.
  */
-export function datasParaAgenda(e: Pick<EditalRadar, "prazo" | "titulo">, analise: AnaliseEdital | null, agora = new Date()): DataAgenda[] {
+export function datasParaAgenda(e: Pick<EditalRadar, "prazo" | "titulo"> & Partial<Pick<EditalRadar, "resultado">>, analise: AnaliseEdital | null, agora = new Date()): DataAgenda[] {
   const hoje = dataBrasilia(agora.toISOString());
   const nome = e.titulo.length > 70 ? `${e.titulo.slice(0, 67)}…` : e.titulo;
   const saida: DataAgenda[] = [];
@@ -135,6 +136,8 @@ export function datasParaAgenda(e: Pick<EditalRadar, "prazo" | "titulo">, analis
     const etapa = c.etapa.trim().slice(0, 60);
     saida.push({ data: c.dataIso, titulo: `${etapa} — ${nome}`, origem: "cronograma" });
   }
+  // Depois da inscrição: resultado, recurso e assinatura registrados pelos sócios.
+  for (const d of datasDoResultado(e.resultado)) saida.push({ data: d.data, titulo: `${d.etapa} — ${nome}`, origem: "acompanhamento" });
   const prazo = saida.find((d) => d.origem === "prazo")?.data;
   const vistos = new Set<string>();
   return saida

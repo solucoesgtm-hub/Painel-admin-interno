@@ -2,7 +2,8 @@
 // e registra o resultado, tudo no mesmo lote. Mudanças de situação gravam no histórico.
 import { and, desc, eq, getTableColumns, inArray, notInArray, sql } from "drizzle-orm";
 import type { AnaliseSalva } from "@/lib/regras/analise-edital";
-import type { EditalEncontrado, EditalRadar, ExecucaoRadar, FonteEdital, SituacaoEdital } from "@/lib/regras/radar-editais";
+import { registrarEtapa } from "@/lib/regras/acompanhamento-edital";
+import type { EditalEncontrado, EditalRadar, ExecucaoRadar, FonteEdital, ResultadoEdital, SituacaoEdital } from "@/lib/regras/radar-editais";
 import { db } from "../index";
 import { editais, historico, radarExecucoes } from "../schema";
 
@@ -34,6 +35,8 @@ function paraEdital(l: Linha): EditalRadar {
     analiseEm: l.analiseEm ? l.analiseEm.toISOString() : null,
     ...(l.analise !== undefined ? { analise: l.analise } : {}),
     agendaEm: l.agendaEm ? l.agendaEm.toISOString() : null,
+    etapas: l.etapas ?? [],
+    resultado: l.resultado ?? null,
   };
 }
 
@@ -141,11 +144,23 @@ export async function ultimasExecucoes(): Promise<ExecucaoRadar[]> {
 }
 
 export async function mudarSituacao(id: string, situacao: SituacaoEdital, socioId: string) {
-  const [e] = await db.select({ titulo: editais.titulo, situacao: editais.situacao }).from(editais).where(eq(editais.id, id));
+  const [e] = await db.select({ titulo: editais.titulo, situacao: editais.situacao, etapas: editais.etapas }).from(editais).where(eq(editais.id, id));
+  if (!e) return false;
+  const etapas = registrarEtapa(e.etapas, situacao, socioId);
+  await db.batch([
+    db.update(editais).set({ situacao, situacaoPor: socioId, situacaoEm: new Date(), etapas }).where(eq(editais.id, id)),
+    db.insert(historico).values({ atorTipo: "socio", atorId: socioId, acao: "editou", entidade: "edital", entidadeId: id, detalhes: { nome: e.titulo, de: e.situacao, para: situacao } }),
+  ]);
+  return true;
+}
+
+/** Grava o resultado (valores, nota, motivo, datas, contrato) e o histórico no mesmo lote. */
+export async function salvarResultado(id: string, resultado: ResultadoEdital, socioId: string, nome: string) {
+  const [e] = await db.select({ titulo: editais.titulo }).from(editais).where(eq(editais.id, id));
   if (!e) return false;
   await db.batch([
-    db.update(editais).set({ situacao, situacaoPor: socioId, situacaoEm: new Date() }).where(eq(editais.id, id)),
-    db.insert(historico).values({ atorTipo: "socio", atorId: socioId, acao: "editou", entidade: "edital", entidadeId: id, detalhes: { nome: e.titulo, de: e.situacao, para: situacao } }),
+    db.update(editais).set({ resultado }).where(eq(editais.id, id)),
+    db.insert(historico).values({ atorTipo: "socio", atorId: socioId, acao: "editou", entidade: "edital", entidadeId: id, detalhes: { nome: `${nome} — ${e.titulo}` } }),
   ]);
   return true;
 }

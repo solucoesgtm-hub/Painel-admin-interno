@@ -1,5 +1,5 @@
 // Peças comuns da busca de editais: etiquetas de encaixe e de situação, perfil usado no encaixe.
-import { CheckCircle2, CircleHelp, XCircle, type LucideIcon } from "lucide-react";
+import { Archive, CheckCircle2, CircleHelp, Eye, Flag, Handshake, Hourglass, Send, Sparkle, XCircle, type LucideIcon } from "lucide-react";
 import { Etiqueta, type Tom } from "@/components/ui/base";
 import { NOME_ENCAIXE, NOME_SITUACAO_EDITAL, type NivelEncaixe, type SituacaoEdital } from "@/lib/regras/radar-editais";
 
@@ -16,8 +16,29 @@ export function EtiquetaEncaixe({ nivel }: { nivel: NivelEncaixe }) {
   );
 }
 
-export const TOM_SITUACAO: Record<SituacaoEdital, Tom> = { nova: "info", acompanhando: "neutro", inscrever: "alerta", enviado: "ok", descartado: "neutro" };
+export const TOM_SITUACAO: Record<SituacaoEdital, Tom> = {
+  nova: "info",
+  acompanhando: "neutro",
+  inscrever: "alerta",
+  enviado: "info",
+  avaliacao: "alerta",
+  aprovado: "ok",
+  reprovado: "risco",
+  contratado: "ok",
+  descartado: "neutro",
+};
+export const ICONE_SITUACAO: Record<SituacaoEdital, LucideIcon> = {
+  nova: Sparkle,
+  acompanhando: Eye,
+  inscrever: Flag,
+  enviado: Send,
+  avaliacao: Hourglass,
+  aprovado: CheckCircle2,
+  reprovado: XCircle,
+  contratado: Handshake,
+  descartado: Archive,
+};
 
 export function EtiquetaSituacao({ situacao }: { situacao: SituacaoEdital }) {
-  return <Etiqueta tom={TOM_SITUACAO[situacao]}>{NOME_SITUACAO_EDITAL[situacao]}</Etiqueta>;
+  return <Etiqueta tom={TOM_SITUACAO[situacao]} icone={ICONE_SITUACAO[situacao]}>{NOME_SITUACAO_EDITAL[situacao]}</Etiqueta>;
 }

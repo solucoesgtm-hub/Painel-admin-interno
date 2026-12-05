@@ -36,17 +36,18 @@ export function Copiar({ valor, rotulo }: { valor: string; rotulo: string }) {
   );
 }
 
-function useFormulario(acao: (d: unknown) => Promise<{ ok: boolean; erros?: Record<string, string>; mensagem?: string }>) {
+type RespostaFormulario = { ok: boolean; id?: string; erros?: Record<string, string>; mensagem?: string };
+function useFormulario(acao: (d: unknown) => Promise<RespostaFormulario>) {
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagem, setMensagem] = useState("");
   const [salvando, iniciar] = useTransition();
-  const enviar = (dados: Record<string, unknown>, aoSalvar: () => void) =>
+  const enviar = (dados: Record<string, unknown>, aoSalvar: (r: RespostaFormulario) => void) =>
     iniciar(async () => {
       const r = await acao(dados);
       if (r.ok) {
         setErros({});
         setMensagem("");
-        aoSalvar();
+        aoSalvar(r);
       } else {
         setErros(r.erros ?? {});
         setMensagem(r.mensagem ?? "Não foi possível salvar.");
@@ -143,20 +144,28 @@ export function ModalContrato({
   aoFechar,
   contrato,
   leads,
+  inicial,
+  aoCriar,
 }: {
   aberto: boolean;
   aoFechar: () => void;
   /** Sem contrato: cadastro novo. */
   contrato: ContratoCliente | null;
   leads: OpcaoLead[];
+  /** Valores iniciais de um cadastro novo (ex.: contrato vindo de um edital ganho). */
+  inicial?: Partial<Omit<ContratoCliente, "id">>;
+  /** Chamado com o id do contrato recém-criado. */
+  aoCriar?: (id: string) => void | Promise<void>;
 }) {
   const router = useRouter();
   const avisar = useAviso();
   const f = useFormulario(acaoSalvarContrato);
   // O pai troca a `key` a cada abertura, então o estado sempre começa do contrato escolhido.
-  const [cliente, setCliente] = useState(contrato?.cliente ?? "");
+  const [cliente, setCliente] = useState(contrato?.cliente ?? inicial?.cliente ?? "");
   const hoje = hojeISO();
   const c = contrato;
+  // Cadastro novo com valores iniciais: os campos leem daqui quando não há contrato.
+  const v: Partial<Omit<ContratoCliente, "id">> = contrato ?? inicial ?? {};
   const fechar = () => {
     f.limpar();
     aoFechar();
@@ -183,7 +192,8 @@ export function ModalContrato({
         onSubmit={(ev) => {
           ev.preventDefault();
           const dados = Object.fromEntries(new FormData(ev.currentTarget).entries());
-          f.enviar({ ...dados, id: c?.id }, () => {
+          f.enviar({ ...dados, id: c?.id }, async (r) => {
+            if (!c && r.id && aoCriar) await aoCriar(r.id);
             aoFechar();
             avisar({ tom: "ok", texto: c ? `Contrato atualizado: ${dados.cliente}` : `Contrato criado: ${dados.cliente}` });
             router.refresh();
@@ -196,7 +206,7 @@ export function ModalContrato({
             <Selecao
               id="ct-leadId"
               name="leadId"
-              defaultValue={c?.leadId ?? ""}
+              defaultValue={v.leadId ?? ""}
               onChange={(e) => {
                 const l = leads.find((x) => x.id === e.target.value);
                 if (l) setCliente(l.nome);
@@ -211,29 +221,29 @@ export function ModalContrato({
           <Entrada id="ct-cliente" name="cliente" value={cliente} onChange={(e) => setCliente(e.target.value)} {...f.err("ct", "cliente")} />
         </Campo>
         <Campo rotulo="Produto ou serviço" id="ct-produto" erro={f.erros.produto}>
-          <Entrada id="ct-produto" name="produto" defaultValue={c?.produto} placeholder="Ex.: Atendente WhatsApp" {...f.err("ct", "produto")} />
+          <Entrada id="ct-produto" name="produto" defaultValue={v.produto} placeholder="Ex.: Atendente WhatsApp" {...f.err("ct", "produto")} />
         </Campo>
         <Campo rotulo="Início da vigência" id="ct-inicio" erro={f.erros.inicio}>
-          <Entrada id="ct-inicio" name="inicio" type="date" defaultValue={c?.inicio ?? hoje} {...f.err("ct", "inicio")} />
+          <Entrada id="ct-inicio" name="inicio" type="date" defaultValue={v.inicio ?? hoje} {...f.err("ct", "inicio")} />
         </Campo>
         <Campo rotulo="Fim da vigência" id="ct-fim" erro={f.erros.fim}>
-          <Entrada id="ct-fim" name="fim" type="date" defaultValue={c?.fim ?? somarDias(hoje, 365)} {...f.err("ct", "fim")} />
+          <Entrada id="ct-fim" name="fim" type="date" defaultValue={v.fim ?? somarDias(hoje, 365)} {...f.err("ct", "fim")} />
         </Campo>
         <Campo rotulo="Mensalidade (R$)" id="ct-valorMensal" erro={f.erros.valorMensal}>
-          <Entrada id="ct-valorMensal" name="valorMensal" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={c?.valorMensal ?? 0} {...f.err("ct", "valorMensal")} />
+          <Entrada id="ct-valorMensal" name="valorMensal" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={v.valorMensal ?? 0} {...f.err("ct", "valorMensal")} />
         </Campo>
         <Campo rotulo="Implantação (R$)" id="ct-valorImplantacao" erro={f.erros.valorImplantacao}>
-          <Entrada id="ct-valorImplantacao" name="valorImplantacao" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={c?.valorImplantacao ?? 0} {...f.err("ct", "valorImplantacao")} />
+          <Entrada id="ct-valorImplantacao" name="valorImplantacao" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={v.valorImplantacao ?? 0} {...f.err("ct", "valorImplantacao")} />
         </Campo>
         <Campo rotulo="Situação" id="ct-situacao" ajuda="Encerre o contrato quando o cliente sair ou não renovar.">
-          <Selecao id="ct-situacao" name="situacao" defaultValue={c?.situacao ?? "aguardando"}>
+          <Selecao id="ct-situacao" name="situacao" defaultValue={v.situacao ?? "aguardando"}>
             <option value="aguardando">Aguardando assinatura</option>
             <option value="vigente">Assinado / vigente</option>
             <option value="encerrado">Encerrado</option>
           </Selecao>
         </Campo>
         <Campo rotulo="Observações" id="ct-observacoes" erro={f.erros.observacoes} className="sm:col-span-2">
-          <AreaTexto id="ct-observacoes" name="observacoes" rows={2} defaultValue={c?.observacoes} placeholder="Ex.: reajuste anual pelo IPCA" />
+          <AreaTexto id="ct-observacoes" name="observacoes" rows={2} defaultValue={v.observacoes} placeholder="Ex.: reajuste anual pelo IPCA" />
         </Campo>
       </form>
     </Modal>

@@ -10,6 +10,8 @@ import { buscarEditalRadar, buscarEmpresa, listarDocumentos, listarSocios } from
 import { hojeISO } from "@/lib/formato";
 import { exigirSocio } from "@/lib/sessao";
 import { EtiquetaEncaixe, EtiquetaSituacao, perfilDaEmpresa } from "../comum";
+import { DEPOIS_DO_ENVIO } from "@/lib/regras/acompanhamento-edital";
+import { Acompanhamento } from "./acompanhamento";
 import { BotaoAgenda } from "./agenda";
 import { AnaliseCompleta } from "./analise";
 import { BotaoAnalisar } from "./analisar";
@@ -48,7 +50,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
       <header className="animate-surgir mb-4 rounded-xl border border-areia bg-papel p-5 shadow-cartao sm:p-6">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-grafite px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white">{NOME_FONTE[e.fonte]}</span>
-          <EtiquetaEncaixe nivel={encaixe.nivel} />
+          {!DEPOIS_DO_ENVIO.includes(e.situacao) && <EtiquetaEncaixe nivel={encaixe.nivel} />}
           <Etiqueta tom="neutro">{NOME_TIPO_EDITAL[e.tipo]}</Etiqueta>
           <EtiquetaSituacao situacao={e.situacao} />
           {!e.aberto && <Etiqueta tom="neutro">Saiu da lista oficial</Etiqueta>}
@@ -98,6 +100,8 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
+          {DEPOIS_DO_ENVIO.includes(e.situacao) && <Acompanhamento edital={e} nomes={Object.fromEntries(socios.map((s) => [s.id, s.nome]))} />}
+
           <Cartao className="animate-surgir escala-2">
             <CabecalhoCartao titulo="Resumo" descricao={`Texto da página oficial (${NOME_FONTE[e.fonte]})`} />
             <div className="space-y-4 p-5 sm:p-6">
@@ -134,7 +138,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
         </div>
 
         <Cartao className="animate-surgir escala-2">
-          <CabecalhoCartao titulo="Encaixe com a GTM" descricao="Calculado por regras com o perfil de Nossa empresa" acao={<EtiquetaEncaixe nivel={encaixe.nivel} />} />
+          <CabecalhoCartao titulo="Encaixe com a GTM" descricao={DEPOIS_DO_ENVIO.includes(e.situacao) ? "Triagem feita antes da inscrição, com o perfil de Nossa empresa" : "Calculado por regras com o perfil de Nossa empresa"} acao={<EtiquetaEncaixe nivel={encaixe.nivel} />} />
           <ul className="divide-y divide-areia">
             {encaixe.motivos.map((m, i) => {
               const s = ICONE_MOTIVO[m.tipo];

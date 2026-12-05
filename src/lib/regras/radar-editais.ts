@@ -62,13 +62,18 @@ export type EditalEncontrado = {
   valorRotulo: string | null;
 };
 
-export const SITUACOES_EDITAL = ["nova", "acompanhando", "inscrever", "enviado", "descartado"] as const;
+/** Antes da inscrição (decisão dos sócios) e depois dela (acompanhamento do resultado). */
+export const SITUACOES_EDITAL = ["nova", "acompanhando", "inscrever", "enviado", "avaliacao", "aprovado", "reprovado", "contratado", "descartado"] as const;
 export type SituacaoEdital = (typeof SITUACOES_EDITAL)[number];
 export const NOME_SITUACAO_EDITAL: Record<SituacaoEdital, string> = {
   nova: "Nova",
   acompanhando: "Acompanhando",
   inscrever: "Vamos nos inscrever",
   enviado: "Inscrição enviada",
+  avaliacao: "Em avaliação",
+  aprovado: "Aprovado",
+  reprovado: "Não aprovado",
+  contratado: "Contratado",
   descartado: "Descartado",
 };
 
@@ -86,6 +91,27 @@ export type EditalRadar = EditalEncontrado & {
   analise?: AnaliseSalva | null;
   /** Quando os prazos foram lançados na Agenda. */
   agendaEm: string | null;
+  /** Cada mudança de situação, da mais antiga para a mais nova. */
+  etapas?: EtapaEdital[];
+  /** Resultado registrado depois da inscrição (valores, nota, motivo, datas da fase seguinte). */
+  resultado?: ResultadoEdital | null;
+};
+
+export type EtapaEdital = { situacao: SituacaoEdital; em: string; por: string | null };
+export type ResultadoEdital = {
+  /** Quanto a GTM pediu (fomento) ou ofertou (licitação). */
+  valorPedido: number | null;
+  /** Quanto foi aprovado ou adjudicado. */
+  valorAprovado: number | null;
+  nota: string;
+  motivo: string;
+  observacoes: string;
+  /** Datas da fase seguinte (AAAA-MM-DD), que podem ir para a Agenda. */
+  dataResultado: string | null;
+  prazoRecurso: string | null;
+  dataAssinatura: string | null;
+  /** Contrato criado em Nossa empresa a partir deste edital. */
+  contratoId: string | null;
 };
 
 export type ExecucaoRadar = { fonte: FonteEdital; ok: boolean; encontrados: number; novos: number; erro: string | null; criadoEm: string };

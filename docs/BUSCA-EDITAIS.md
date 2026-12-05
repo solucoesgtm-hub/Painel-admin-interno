@@ -72,6 +72,16 @@ de funcionalidade. Não copiamos código, dados nem textos dele: buscamos direto
    - Na ficha do edital analisado, cada documento exigido mostra se a GTM tem, se está vencido ou se falta
      (`regras/documentos.ts`, reconhecimento por palavras do texto do edital).
 
+6. Acompanhamento depois da inscrição. Feito:
+   - Situações novas: Em avaliação, Aprovado, Não aprovado e Contratado. Os botões da ficha seguem o caminho
+     (`regras/acompanhamento-edital.ts`) e "Voltar" desfaz um passo; o servidor recusa saltos fora do caminho.
+   - Coluna `editais.etapas` (quem mudou e quando) e `editais.resultado` (valor pedido/ofertado, aprovado/adjudicado,
+     nota, motivo, observações, datas de resultado, recurso e assinatura) — migração 0016.
+   - As datas do resultado entram no "Pôr na Agenda". Edital aprovado ou contratado ganha o botão "Criar contrato",
+     que abre o cadastro de contrato já preenchido e liga o contrato ao edital.
+   - Tela Editais: filtro "Inscritos" e cartão "Resultados da GTM" (ganhos, não aprovados, taxa de sucesso, valor ganho,
+     separado em fomento e licitações, e os últimos motivos de reprovação).
+
 ## Riscos
 - Sites dos órgãos mudam de formato: cada leitor tem teste com página salva e o radar registra falhas
   por fonte, em vez de parar tudo.

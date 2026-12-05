@@ -17,6 +17,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { AnaliseSalva } from "../lib/regras/analise-edital";
+import type { EtapaEdital, ResultadoEdital } from "../lib/regras/radar-editais";
 
 export const etapaLead = pgEnum("etapa_lead", [
   "lead",
@@ -373,6 +374,10 @@ export const editais = pgTable(
     analiseEm: timestamp("analise_em", { withTimezone: true }),
     /** Quando os prazos foram para a Agenda (evita lançar duas vezes). */
     agendaEm: timestamp("agenda_em", { withTimezone: true }),
+    /** Caminho das situações (quem mudou e quando). */
+    etapas: jsonb("etapas").$type<EtapaEdital[]>().notNull().default([]),
+    /** Resultado depois da inscrição: valores, nota, motivo, datas e contrato criado. */
+    resultado: jsonb("resultado").$type<ResultadoEdital>(),
     criadoEm,
   },
   (t) => [uniqueIndex("editais_fonte_chave_idx").on(t.fonte, t.chaveFonte), index("editais_prazo_idx").on(t.prazo)],

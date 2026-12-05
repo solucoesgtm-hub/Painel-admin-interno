@@ -14,7 +14,8 @@ import type { Ideia, Marcador } from "./regras/ideias";
 import type { DadosAprovarPost, EdicaoMuse, Post, RelatorioMuse, TipoMuse, TurnoMuse } from "./regras/muse";
 import type { AnaliseSalva } from "./regras/analise-edital";
 import type { DadosDocumento, DocumentoEmpresa } from "./regras/documentos";
-import { NOME_SITUACAO_EDITAL, type EditalEncontrado, type EditalRadar, type ExecucaoRadar, type FonteEdital, type SituacaoEdital } from "./regras/radar-editais";
+import { registrarEtapa } from "./regras/acompanhamento-edital";
+import { NOME_SITUACAO_EDITAL, type EditalEncontrado, type EditalRadar, type ExecucaoRadar, type FonteEdital, type ResultadoEdital, type SituacaoEdital } from "./regras/radar-editais";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
 import {
   calcularPontuacao,
@@ -1406,10 +1407,23 @@ export async function mudarSituacaoEdital(id: string, situacao: SituacaoEdital, 
     e.situacao = situacao;
     e.situacaoPor = socio.id;
     e.situacaoEm = new Date().toISOString();
+    e.etapas = registrarEtapa(e.etapas, situacao, socio.id);
     registrar(socio.nome, "editou", "edital", `${e.titulo}: ${NOME_SITUACAO_EDITAL[situacao]}`);
     return true;
   }
   return (await consultasEditais()).mudarSituacao(id, situacao, socio.id);
+}
+
+/** Guarda o resultado do edital depois da inscrição. `nome` descreve a mudança no histórico. */
+export async function salvarResultadoEdital(id: string, resultado: ResultadoEdital, socio: Socio, nome = "Resultado registrado"): Promise<boolean> {
+  if (modoDemo) {
+    const e = (await listarEditaisRadar()).find((x) => x.id === id);
+    if (!e) return false;
+    e.resultado = resultado;
+    registrar(socio.nome, "editou", "edital", `${nome} — ${e.titulo}`);
+    return true;
+  }
+  return (await consultasEditais()).salvarResultado(id, resultado, socio.id, nome);
 }
 
 /** Guarda a análise completa do edital (IA ou exemplo). */

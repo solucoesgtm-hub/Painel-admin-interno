@@ -18,11 +18,14 @@ import {
   type NivelEncaixe,
   type TipoEdital,
 } from "@/lib/regras/radar-editais";
+import { DEPOIS_DO_ENVIO } from "@/lib/regras/acompanhamento-edital";
 import { acaoBuscarAgora } from "./acoes";
 import { EtiquetaEncaixe, EtiquetaSituacao } from "./comum";
 
 export type ItemLista = EditalRadar & { encaixe: Encaixe };
-type FiltroEncaixe = NivelEncaixe | "todos";
+/** Filtro da lista: por encaixe, ou só os editais em que a GTM já se inscreveu. */
+export type FiltroEncaixe = NivelEncaixe | "todos" | "inscritos";
+const inscrito = (i: { situacao: ItemLista["situacao"] }) => DEPOIS_DO_ENVIO.includes(i.situacao);
 
 export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens: ItemLista[]; agora: string; encaixeInicial?: FiltroEncaixe }) {
   const [encaixe, setEncaixe] = useState<FiltroEncaixe>(encaixeInicial);
@@ -31,8 +34,8 @@ export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens
   const [verDescartados, setVerDescartados] = useState(false);
 
   const contagem = useMemo(() => {
-    const c = { todos: 0, encaixa: 0, talvez: 0, nao: 0 };
-    for (const i of itens) if (verDescartados || i.situacao !== "descartado") (c.todos++, c[i.encaixe.nivel]++);
+    const c = { todos: 0, encaixa: 0, talvez: 0, nao: 0, inscritos: 0 };
+    for (const i of itens) if (verDescartados || i.situacao !== "descartado") (c.todos++, c[i.encaixe.nivel]++, inscrito(i) && c.inscritos++);
     return c;
   }, [itens, verDescartados]);
 
@@ -41,7 +44,7 @@ export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens
   const visiveis = itens.filter(
     (i) =>
       (verDescartados || i.situacao !== "descartado") &&
-      (encaixe === "todos" || i.encaixe.nivel === encaixe) &&
+      (encaixe === "todos" || (encaixe === "inscritos" ? inscrito(i) : i.encaixe.nivel === encaixe)) &&
       (tipo === "todos" || i.tipo === tipo) &&
       (!termo || semAcento(`${i.titulo} ${i.resumo} ${i.orgao} ${i.tema ?? ""}`).includes(termo)),
   );
@@ -51,7 +54,7 @@ export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens
     <Cartao className="animate-surgir overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-areia px-5 py-4 sm:px-6">
         <div role="radiogroup" aria-label="Filtrar por encaixe" className="flex flex-wrap gap-2">
-          {(["todos", "encaixa", "talvez", "nao"] as const).map((n) => (
+          {(["todos", "encaixa", "talvez", "nao", ...(contagem.inscritos ? (["inscritos"] as const) : [])] as const).map((n) => (
             <button
               key={n}
               type="button"
@@ -63,7 +66,7 @@ export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens
                 encaixe === n ? "border-azul bg-azul text-white" : "border-areia-2 bg-superficie text-tinta-2 hover:text-tinta",
               )}
             >
-              {n === "todos" ? "Todos" : NOME_ENCAIXE[n]}
+              {n === "todos" ? "Todos" : n === "inscritos" ? "Inscritos" : NOME_ENCAIXE[n]}
               <span className={cn("numeros ml-1.5", encaixe === n ? "text-white/80" : "text-tinta-3")}>{contagem[n]}</span>
             </button>
           ))}
@@ -123,13 +126,25 @@ export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens
 
 function LinhaEdital({ e, agora }: { e: ItemLista; agora: string }) {
   const dias = diasAtePrazo(e.prazo, new Date(agora));
-  const principal = e.encaixe.motivos[0];
+  // Depois do envio, o encaixe e o prazo de inscrição já não importam: a linha mostra o andamento.
+  const depois = inscrito(e);
+  const principal = depois ? null : e.encaixe.motivos[0];
+  const r = e.resultado;
+  const andamento = depois
+    ? [
+        r?.valorAprovado != null && `Aprovado: ${brl(r.valorAprovado)}`,
+        r?.valorAprovado == null && r?.valorPedido != null && `Pedido: ${brl(r.valorPedido)}`,
+        r?.dataResultado && e.situacao !== "reprovado" && e.situacao !== "contratado" && `Resultado previsto para ${data(r.dataResultado)}`,
+        r?.dataAssinatura && e.situacao === "aprovado" && `Assinatura em ${data(r.dataAssinatura)}`,
+        e.situacao === "reprovado" && r?.motivo && `Motivo: ${r.motivo.length > 90 ? `${r.motivo.slice(0, 89)}…` : r.motivo}`,
+      ].filter(Boolean).join(" · ")
+    : "";
   return (
     <li>
       <Link href={`/editais/${e.id}`} className="flex flex-col gap-2 px-5 py-4 transition-colors hover:bg-superficie-2/60 sm:px-6">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-grafite px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white">{NOME_FONTE[e.fonte]}</span>
-          <EtiquetaEncaixe nivel={e.encaixe.nivel} />
+          {!depois && <EtiquetaEncaixe nivel={e.encaixe.nivel} />}
           <Etiqueta tom="neutro">{NOME_TIPO_EDITAL[e.tipo]}</Etiqueta>
           {e.situacao !== "nova" && <EtiquetaSituacao situacao={e.situacao} />}
           {e.analiseEm && <Etiqueta tom="info" icone={Sparkles}>Analisado</Etiqueta>}
@@ -137,14 +152,15 @@ function LinhaEdital({ e, agora }: { e: ItemLista; agora: string }) {
           {!e.aberto && <Etiqueta tom="neutro">Saiu da lista oficial</Etiqueta>}
         </div>
         <p className="font-semibold leading-snug text-tinta">{e.titulo}</p>
+        {depois && <p className="text-sm text-tinta-2">{andamento || "Registre o resultado na ficha quando o órgão responder."}</p>}
         {principal && <p className={cn("text-sm", principal.tipo === "impeditivo" ? "text-risco" : principal.tipo === "atencao" ? "text-tinta-2" : "text-ok")}>{principal.texto}</p>}
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-tinta-3">
           <span className="inline-flex items-center gap-1.5">
             <CalendarClock aria-hidden className="size-3.5" />
             {e.prazo ? (
               <>
-                Até {data(e.prazo)}
-                {dias !== null && dias >= 0 && <span className={cn("font-medium", dias <= 7 ? "text-risco" : "text-tinta-2")}>· faltam {dias} {dias === 1 ? "dia" : "dias"}</span>}
+                {depois ? "Inscrição até" : "Até"} {data(e.prazo)}
+                {!depois && dias !== null && dias >= 0 && <span className={cn("font-medium", dias <= 7 ? "text-risco" : "text-tinta-2")}>· faltam {dias} {dias === 1 ? "dia" : "dias"}</span>}
               </>
             ) : (
               "Prazo no edital"

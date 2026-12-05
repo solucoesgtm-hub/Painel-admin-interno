@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, CircleHelp, Flag, Radar, ShieldCheck, Timer } from "lucide-react";
 import { CabecalhoPagina, Cartao, CabecalhoCartao, Metrica } from "@/components/ui/base";
-import { dataHora, data } from "@/lib/formato";
+import { brl, dataHora, data, pct } from "@/lib/formato";
+import { DEPOIS_DO_ENVIO, motivosDeReprovacao, resumoResultados } from "@/lib/regras/acompanhamento-edital";
 import { avaliarEncaixe, diasAtePrazo, FONTES_EDITAIS, NOME_FONTE, ordenarEditais } from "@/lib/regras/radar-editais";
 import { buscarEmpresa, listarEditaisRadar, listarExecucoesRadar } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
@@ -19,7 +20,9 @@ export default async function Editais({ searchParams }: { searchParams: Promise<
   const agora = new Date();
 
   // Fora da lista oficial e sem decisão dos sócios, o edital some da tela (fica guardado no banco).
-  const visiveis = editais.filter((e) => e.aberto || ["acompanhando", "inscrever", "enviado"].includes(e.situacao));
+  const visiveis = editais.filter((e) => e.aberto || ["acompanhando", "inscrever", ...DEPOIS_DO_ENVIO].includes(e.situacao));
+  const resultados = resumoResultados(editais);
+  const motivos = motivosDeReprovacao(editais, 3);
   const itens = ordenarEditais(visiveis.map((e) => ({ ...e, encaixe: avaliarEncaixe(e, perfil, agora) })));
   const ativos = itens.filter((i) => i.situacao !== "descartado");
   const encaixa = ativos.filter((i) => i.encaixe.nivel === "encaixa").length;
@@ -46,9 +49,55 @@ export default async function Editais({ searchParams }: { searchParams: Promise<
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_320px]">
-        <ListaEditais itens={itens} agora={agora.toISOString()} encaixeInicial={filtro === "encaixa" || filtro === "talvez" || filtro === "nao" ? filtro : "todos"} />
+        <ListaEditais itens={itens} agora={agora.toISOString()} encaixeInicial={filtro === "encaixa" || filtro === "talvez" || filtro === "nao" || filtro === "inscritos" ? filtro : "todos"} />
 
         <div className="space-y-4">
+          {resultados.total.enviados > 0 && (
+            <Cartao className="animate-surgir escala-2">
+              <CabecalhoCartao
+                titulo="Resultados da GTM"
+                descricao={`${resultados.total.enviados} ${resultados.total.enviados === 1 ? "inscrição enviada" : "inscrições enviadas"} · ${resultados.total.emAndamento} sem resposta final`}
+              />
+              <div className="grid grid-cols-2 gap-2 p-5">
+                <Numero rotulo="Ganhos" valor={String(resultados.total.ganhos)} />
+                <Numero rotulo="Não aprovados" valor={String(resultados.total.perdidos)} />
+                <Numero rotulo="Taxa de sucesso" valor={resultados.total.taxa === null ? "—" : pct(resultados.total.taxa)} />
+                <Numero rotulo="Valor ganho" valor={brl(resultados.total.valorGanho)} />
+              </div>
+              <ul className="divide-y divide-areia border-t border-areia text-sm">
+                {(["fomento", "licitacao"] as const).map((g) => {
+                  const x = resultados[g];
+                  if (!x.enviados) return null;
+                  return (
+                    <li key={g} className="flex items-center justify-between gap-3 px-5 py-3">
+                      <span className="font-medium text-tinta">{g === "fomento" ? "Fomento" : "Licitações"}</span>
+                      <span className="numeros text-[13px] text-tinta-3">
+                        {x.ganhos} de {x.ganhos + x.perdidos} {x.ganhos + x.perdidos === 1 ? "respondido" : "respondidos"}
+                        {x.taxa !== null ? ` · ${pct(x.taxa)}` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {motivos.length > 0 && (
+                <div className="border-t border-areia px-5 py-3">
+                  <p className="mb-1.5 text-xs font-medium text-tinta-3">Por que não fomos aprovados</p>
+                  <ul className="space-y-1.5 text-[13px]">
+                    {motivos.map((m) => (
+                      <li key={m.id}>
+                        <Link href={`/editais/${m.id}`} className="text-tinta hover:text-azul-escuro hover:underline">{m.motivo.length > 120 ? `${m.motivo.slice(0, 119)}…` : m.motivo}</Link>
+                        {m.nota && <span className="numeros text-tinta-3"> · nota {m.nota}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="border-t border-areia px-5 py-2">
+                <Link href="/editais?encaixe=inscritos" className="inline-flex min-h-11 items-center text-sm font-medium text-azul-escuro hover:underline">Ver inscrições</Link>
+              </div>
+            </Cartao>
+          )}
+
           <Cartao className="animate-surgir escala-2">
             <CabecalhoCartao titulo="Radar" descricao="Todo dia às 6h. Buscar agora atualiza as fontes de fomento; o PNCP só na rotina das 6h." />
             <ul className="divide-y divide-areia">
@@ -100,5 +149,14 @@ export default async function Editais({ searchParams }: { searchParams: Promise<
         </div>
       </div>
     </>
+  );
+}
+
+function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div className="rounded-lg bg-superficie-2 px-3.5 py-3">
+      <p className="text-xs text-tinta-3">{rotulo}</p>
+      <p className="numeros mt-0.5 text-lg font-semibold text-tinta">{valor}</p>
+    </div>
   );
 }
