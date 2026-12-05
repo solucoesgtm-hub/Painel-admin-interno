@@ -85,9 +85,12 @@ export default async function Inicio() {
   const paraHoje = abertos.filter((l) => l.proximoPassoData === hoje);
   const parados = leads.filter((l) => estaParado(l.etapa, l.etapaDesde));
   const mensalidadesAtrasadas = mensalidades.filter((m) => situacaoMensalidade(m.vencimento, m.pagoEm) === "atrasado");
-  const editaisUrgentes = (await listarEditaisRadar().catch(() => [])).filter(
-    (e) => e.situacao === "inscrever" && e.prazo !== null && diasEntre(hoje, e.prazo.slice(0, 10)) >= 0 && diasEntre(hoje, e.prazo.slice(0, 10)) <= 7,
-  );
+  // O prazo é um instante (ex.: 23:59 de Brasília, que em UTC já é o dia seguinte): o dia conta no fuso de São Paulo.
+  const diaDoPrazo = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const editaisUrgentes = (await listarEditaisRadar().catch(() => []))
+    .filter((e) => e.situacao === "inscrever" && e.prazo !== null)
+    .map((e) => ({ ...e, dia: diaDoPrazo(e.prazo!) }))
+    .filter((e) => diasEntre(hoje, e.dia) >= 0 && diasEntre(hoje, e.dia) <= 7);
   const certidoes = certidoesGtm().filter((c) => diasEntre(hoje, c.validade) <= 15);
   const ano = Number(hoje.slice(0, 4));
   const mei = meiDoAno(ano, caixa.faturadoNoAno, empresa.abertura || null);
@@ -104,7 +107,7 @@ export default async function Inicio() {
       acao: "Cobrar" });
   for (const e of editaisUrgentes)
     prioridades.push({ id: `edital-${e.id}`, tom: "alerta", icone: FileSearch, href: `/editais/${e.id}`,
-      titulo: `${e.titulo.slice(0, 70)} vence ${relativo(e.prazo!.slice(0, 10))}`, detalhe: e.valor !== null ? `${brl(e.valor)} · ${e.orgao}` : e.orgao, acao: "Abrir" });
+      titulo: `${e.titulo.slice(0, 70)} vence ${relativo(e.dia)}`, detalhe: e.valor !== null ? `${brl(e.valor)} · ${e.orgao}` : e.orgao, acao: "Abrir" });
   for (const c of certidoes) {
     const d = diasEntre(hoje, c.validade);
     prioridades.push({ id: `cert-${c.nome}`, tom: d < 0 ? "risco" : "alerta", icone: BadgeCheck, href: "/editais",

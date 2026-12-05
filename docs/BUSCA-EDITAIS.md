@@ -42,7 +42,11 @@ de funcionalidade. Não copiamos código, dados nem textos dele: buscamos direto
    (ver `docs/PENDENCIAS.md`): Sebrae (editais em PDFs soltos por estado), InovAtiva (o painel mistura
    eventos e itens antigos) e Centelha (o do ES é da FAPES, que o radar já lê). Seleção de gestores de
    fundo do BNDES também fica de fora: não é para empresas.
-3. Análise com IA sob pedido e prazos na Agenda.
+3. Análise com IA sob pedido e prazos na Agenda. Feito: botão Analisar na ficha (rota `/api/editais/analisar`,
+   finalidade "edital", reserva de R$ 3 por análise no teto do mês). O PDF oficial (até 20 MB e 100 páginas,
+   só https) vai como documento para a IA; a análise fica na coluna `editais.analise`. Requisitos sem página e
+   trecho viram "Verificar". Sem `ANTHROPIC_API_KEY`, o botão monta um exemplo a partir da lista oficial, sem custo.
+   "Pôr na Agenda" cria um evento às 9h para o prazo e as etapas do cronograma (Google Agenda, quando ligado).
 4. Depois: alertas por notificação, licitações (PNCP).
 
 ## Riscos

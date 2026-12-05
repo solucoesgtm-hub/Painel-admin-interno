@@ -148,8 +148,8 @@ export const MEI = { abertura: "2025-03-01", faturadoNoAno: 61_480 };
 
 // ---------- Editais ----------
 /** Editais da demonstração, no formato do radar (todos fictícios). */
-const ed = (id: string, dias: number | null, e: Omit<EditalRadar, "id" | "prazo" | "aberto" | "situacaoPor" | "situacaoEm" | "vistoEm" | "criadoEm" | "situacao"> & { situacao?: EditalRadar["situacao"] }): EditalRadar => ({
-  id, prazo: dias === null ? null : `${d(dias)}T18:00:00-03:00`, aberto: true, situacao: "nova", situacaoPor: null, situacaoEm: null,
+const ed = (id: string, dias: number | null, e: Omit<EditalRadar, "id" | "prazo" | "aberto" | "situacaoPor" | "situacaoEm" | "vistoEm" | "criadoEm" | "situacao" | "analiseEm" | "agendaEm"> & { situacao?: EditalRadar["situacao"] }): EditalRadar => ({
+  id, prazo: dias === null ? null : `${d(dias)}T18:00:00-03:00`, aberto: true, situacao: "nova", situacaoPor: null, situacaoEm: null, analiseEm: null, agendaEm: null,
   vistoEm: ts(0, "06:00"), criadoEm: ts(-3, "06:00"), ...e,
 });
 export const EDITAIS_DEMO: EditalRadar[] = [

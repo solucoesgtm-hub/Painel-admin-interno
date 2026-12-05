@@ -157,12 +157,12 @@ export const CREDITOS_PADRAO_USD = 100;
 export const MARGEM_CREDITOS = 0.95;
 
 /** Os únicos usos permitidos da API do Claude. Qualquer outro é recusado no servidor. */
-export const FINALIDADES_IA = ["diagnostico", "contrato"] as const;
+export const FINALIDADES_IA = ["diagnostico", "contrato", "edital"] as const;
 export type FinalidadeIa = (typeof FINALIDADES_IA)[number];
-export const NOME_FINALIDADE: Record<FinalidadeIa, string> = { diagnostico: "relatório do diagnóstico", contrato: "escopo do contrato" };
+export const NOME_FINALIDADE: Record<FinalidadeIa, string> = { diagnostico: "relatório do diagnóstico", contrato: "escopo do contrato", edital: "análise de edital" };
 
 /** Quanto precisa sobrar (R$) para começar cada uso: uma geração não estoura o teto no meio. */
-export const RESERVA_POR_USO_BRL: Record<FinalidadeIa, number> = { diagnostico: 4, contrato: 0.3 };
+export const RESERVA_POR_USO_BRL: Record<FinalidadeIa, number> = { diagnostico: 4, contrato: 0.3, edital: 3 };
 
 export const finalidadePermitida = (f: unknown): f is FinalidadeIa => (FINALIDADES_IA as readonly unknown[]).includes(f);
 
@@ -174,7 +174,7 @@ export const limiteCreditosBRL = (creditosUSD: number, cotacao: number) => credi
  * cabe a reserva no teto do mês e cabe a reserva no que resta dos créditos.
  */
 export function bloqueioIa(o: { finalidade: unknown; gastoMes: number; gastoTotal: number; tetoMes: number; limiteTotal: number }): string | null {
-  if (!finalidadePermitida(o.finalidade)) return "A IA está reservada para os contratos e o relatório do diagnóstico.";
+  if (!finalidadePermitida(o.finalidade)) return "A IA está reservada para os contratos, o relatório do diagnóstico e a análise de editais.";
   const reserva = RESERVA_POR_USO_BRL[o.finalidade];
   if (o.gastoTotal + reserva > o.limiteTotal) return "Os créditos da API do Claude estão no fim. Recarregue no console da Anthropic e ajuste IA_CREDITOS_USD.";
   if (o.gastoMes + reserva > o.tetoMes) return "Teto mensal de IA atingido. As gerações voltam no próximo mês.";

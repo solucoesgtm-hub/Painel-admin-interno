@@ -26,6 +26,10 @@
 - Centelha: a lista "Inscrições abertas" da página inicial fica escondida e desatualizada. O Centelha ES sai no edital da FAPES, que já é lido.
 - BNDES: a lista de desafios não traz prazo; o encaixe marca "conferir no link".
 
+## Análise de editais com IA
+- Na Vercel ainda não há `ANTHROPIC_API_KEY`: o botão Analisar monta só o exemplo sem IA. A leitura real do PDF não foi testada ponta a ponta; testar com um edital da FAPES ao cadastrar a chave.
+- Conferir, ao ligar a chave, se a API aceita o formato do plano do diagnóstico: `esquemaPlano` usa `z.number().int()`, que gera "minimum" no JSON Schema (a análise de edital já evita isso).
+
 ## Decisões em aberto
 - Fora do bloco comercial (leads, diagnóstico, análise), da empresa e dos contratos, as telas ainda usam dados de demonstração mesmo com o Neon ligado: financeiro (o extrato vem do banco quando o Inter está ligado), editais, produtos e automação. A agenda usa o Google quando a credencial existir. No Início, só leads e próximos passos são reais.
 - Não há como excluir um lead pela tela (decidir se será exclusão ou arquivamento).

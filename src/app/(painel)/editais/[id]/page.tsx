@@ -4,9 +4,14 @@ import { AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, CircleHelp, Exte
 import { CabecalhoCartao, Cartao, cn, Etiqueta } from "@/components/ui/base";
 import { brl, data, dataHora } from "@/lib/formato";
 import { avaliarEncaixe, diasAtePrazo, NOME_FONTE, NOME_PUBLICO, NOME_TIPO_EDITAL, type MotivoEncaixe } from "@/lib/regras/radar-editais";
-import { buscarEditalRadar, buscarEmpresa } from "@/lib/repositorio";
+import { estadoIa } from "@/lib/ia/estado";
+import { datasParaAgenda } from "@/lib/regras/analise-edital";
+import { buscarEditalRadar, buscarEmpresa, listarSocios } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 import { EtiquetaEncaixe, EtiquetaSituacao, perfilDaEmpresa } from "../comum";
+import { BotaoAgenda } from "./agenda";
+import { AnaliseCompleta } from "./analise";
+import { BotaoAnalisar } from "./analisar";
 import { BotoesSituacao } from "./situacao";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -22,14 +27,16 @@ const ICONE_MOTIVO: Record<MotivoEncaixe["tipo"], { icone: typeof CheckCircle2; 
 };
 
 export default async function FichaEdital({ params }: { params: Promise<{ id: string }> }) {
-  await exigirSocio();
+  const socio = await exigirSocio();
   const { id } = await params;
   if (!/^[\w-]{1,64}$/.test(id)) notFound();
-  const [e, empresa] = await Promise.all([buscarEditalRadar(id).catch(() => null), buscarEmpresa()]);
+  const [e, empresa, ia, socios] = await Promise.all([buscarEditalRadar(id).catch(() => null), buscarEmpresa(), estadoIa(), listarSocios()]);
   if (!e) notFound();
   const agora = new Date();
   const encaixe = avaliarEncaixe(e, perfilDaEmpresa(empresa), agora);
   const dias = diasAtePrazo(e.prazo, agora);
+  const analise = e.analise ?? null;
+  const datas = e.situacao === "descartado" ? [] : datasParaAgenda(e, analise?.conteudo ?? null, agora);
 
   return (
     <>
@@ -75,6 +82,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
         <div className="mt-5 flex flex-col gap-3 border-t border-areia pt-4 lg:flex-row lg:items-center lg:justify-between">
           <BotoesSituacao id={e.id} atual={e.situacao} />
           <div className="flex flex-wrap gap-2">
+            <BotaoAgenda id={e.id} datas={datas} socios={socios.map((s) => ({ id: s.id, nome: s.nome }))} socioAtualId={socio.id} agendaEm={e.agendaEm} />
             {e.pdfUrl && (
               <a href={e.pdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-areia-2 bg-superficie px-5 text-sm font-semibold text-tinta hover:border-tinta-3/50">
                 <FileText aria-hidden className="size-4" /> Edital oficial (PDF)<span className="sr-only"> (abre em nova aba)</span>
@@ -109,16 +117,19 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
           <Cartao className="animate-surgir escala-3">
             <div className="flex items-start gap-3 p-5 sm:p-6">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-azul-suave text-azul-escuro"><Sparkles aria-hidden className="size-5" /></span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="text-base font-semibold tracking-tight">Análise completa do edital</h2>
-                <p className="mt-1 text-sm text-tinta-3">
-                  Na próxima etapa, o botão Analisar vai ler o PDF com IA e trazer cronograma e fases, critérios de avaliação com pesos,
-                  documentos exigidos, requisitos marcados contra o perfil da GTM (com página e trecho) e pontos de atenção.
-                  Até lá, confira esses pontos direto no edital oficial.
+                <p className="mb-4 mt-1 text-sm text-tinta-3">
+                  {analise
+                    ? "Cronograma, critérios, documentos e requisitos lidos do PDF oficial. Confira os trechos no edital antes de se inscrever."
+                    : "Lê o PDF oficial e traz cronograma e fases, critérios de avaliação com pesos, documentos exigidos, requisitos marcados contra o perfil da GTM (com página e trecho) e pontos de atenção."}
                 </p>
+                <BotaoAnalisar id={e.id} temPdf={!!e.pdfUrl || !!analise?.pdfUrl} comIa={ia.tipo === "ligada"} jaAnalisado={!!analise} />
               </div>
             </div>
           </Cartao>
+
+          {analise && <AnaliseCompleta analise={analise} />}
         </div>
 
         <Cartao className="animate-surgir escala-2">

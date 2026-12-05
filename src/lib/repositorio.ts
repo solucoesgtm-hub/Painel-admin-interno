@@ -12,6 +12,7 @@ import { inicioDoMes, type ConteudoPlanoIA, type PlanoIASalvo } from "./regras/i
 import type { DadosItem, Lembrete } from "./regras/lembretes";
 import type { Ideia, Marcador } from "./regras/ideias";
 import type { DadosAprovarPost, EdicaoMuse, Post, RelatorioMuse, TipoMuse, TurnoMuse } from "./regras/muse";
+import type { AnaliseSalva } from "./regras/analise-edital";
 import { NOME_SITUACAO_EDITAL, type EditalEncontrado, type EditalRadar, type ExecucaoRadar, type FonteEdital, type SituacaoEdital } from "./regras/radar-editais";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
 import {
@@ -1350,4 +1351,29 @@ export async function mudarSituacaoEdital(id: string, situacao: SituacaoEdital, 
     return true;
   }
   return (await consultasEditais()).mudarSituacao(id, situacao, socio.id);
+}
+
+/** Guarda a análise completa do edital (IA ou exemplo). */
+export async function salvarAnaliseEdital(id: string, analise: AnaliseSalva, socio: Socio): Promise<boolean> {
+  if (modoDemo) {
+    const e = (await listarEditaisRadar()).find((x) => x.id === id);
+    if (!e) return false;
+    e.analise = analise;
+    e.analiseEm = analise.criadoEm;
+    registrar(socio.nome, "executou", "edital", `Análise — ${e.titulo}`);
+    return true;
+  }
+  return (await consultasEditais()).salvarAnalise(id, analise, socio.id);
+}
+
+/** Marca que os prazos do edital foram lançados na Agenda. */
+export async function marcarAgendaEdital(id: string, quantas: number, socio: Socio): Promise<boolean> {
+  if (modoDemo) {
+    const e = (await listarEditaisRadar()).find((x) => x.id === id);
+    if (!e) return false;
+    e.agendaEm = new Date().toISOString();
+    registrar(socio.nome, "criou", "edital", `Prazos na Agenda (${quantas}) — ${e.titulo}`);
+    return true;
+  }
+  return (await consultasEditais()).marcarAgenda(id, socio.id, quantas);
 }

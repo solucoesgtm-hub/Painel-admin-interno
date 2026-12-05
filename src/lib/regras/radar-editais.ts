@@ -1,6 +1,8 @@
 // Busca de editais: formato comum das fontes, leitura de texto (valores e prazos) e encaixe com o perfil da GTM.
 // Tudo aqui é puro (sem rede nem banco) e tem testes em radar-editais.test.ts.
 import { z } from "zod";
+import type { AnaliseSalva } from "./analise-edital";
+import type { DadosEmpresa } from "./empresa";
 
 export const FONTES_EDITAIS = ["fapes", "finep", "cnpq", "bndes"] as const;
 export type FonteEdital = (typeof FONTES_EDITAIS)[number];
@@ -77,6 +79,11 @@ export type EditalRadar = EditalEncontrado & {
   situacaoEm: string | null;
   vistoEm: string;
   criadoEm: string;
+  /** Quando a análise completa foi feita; o conteúdo só vem na ficha (campo analise). */
+  analiseEm: string | null;
+  analise?: AnaliseSalva | null;
+  /** Quando os prazos foram lançados na Agenda. */
+  agendaEm: string | null;
 };
 
 export type ExecucaoRadar = { fonte: FonteEdital; ok: boolean; encontrados: number; novos: number; erro: string | null; criadoEm: string };
@@ -159,6 +166,11 @@ export const PERFIL_GTM_PADRAO: PerfilEncaixe = {
   genericos: ["inovacao", "inovador", "empreendedor", "tecnologic", "servicos"],
   abertura: null,
 };
+
+/** Perfil do encaixe: o padrão da GTM com a data de abertura do cadastro em Nossa empresa. */
+export function perfilDaEmpresa(empresa: Pick<DadosEmpresa, "abertura">): PerfilEncaixe {
+  return { ...PERFIL_GTM_PADRAO, abertura: empresa.abertura || null };
+}
 
 export type NivelEncaixe = "encaixa" | "talvez" | "nao";
 export type MotivoEncaixe = { tipo: "bom" | "atencao" | "impeditivo"; texto: string };

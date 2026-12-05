@@ -1,5 +1,5 @@
-// Situação da IA para as telas e trava de uso. A API do Claude só atende duas finalidades
-// (relatório do diagnóstico e escopo do contrato) e só enquanto couber no teto do mês e nos créditos.
+// Situação da IA para as telas e trava de uso. A API do Claude só atende três finalidades
+// (relatório do diagnóstico, escopo do contrato e análise de edital) e só enquanto couber no teto do mês e nos créditos.
 // Sem a chave, o sistema funciona por inteiro com um exemplo montado a partir do diagnóstico, sem custo.
 import "server-only";
 import { bloqueioIa, limiteCreditosBRL, type EstadoIA, type FinalidadeIa } from "../regras/ia";

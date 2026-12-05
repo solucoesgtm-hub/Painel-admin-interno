@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { CalendarClock, FileSearch, RefreshCw, Search, Wallet } from "lucide-react";
+import { CalendarCheck2, CalendarClock, FileSearch, RefreshCw, Search, Sparkles, Wallet } from "lucide-react";
 import { Botao, Cartao, cn, EstadoVazio, Etiqueta } from "@/components/ui/base";
 import { useAviso } from "@/components/ui/toast";
 import { brl, data } from "@/lib/formato";
@@ -132,6 +132,8 @@ function LinhaEdital({ e, agora }: { e: ItemLista; agora: string }) {
           <EtiquetaEncaixe nivel={e.encaixe.nivel} />
           <Etiqueta tom="neutro">{NOME_TIPO_EDITAL[e.tipo]}</Etiqueta>
           {e.situacao !== "nova" && <EtiquetaSituacao situacao={e.situacao} />}
+          {e.analiseEm && <Etiqueta tom="info" icone={Sparkles}>Analisado</Etiqueta>}
+          {e.agendaEm && <Etiqueta tom="neutro" icone={CalendarCheck2}>Na Agenda</Etiqueta>}
           {!e.aberto && <Etiqueta tom="neutro">Saiu da lista oficial</Etiqueta>}
         </div>
         <p className="font-semibold leading-snug text-tinta">{e.titulo}</p>

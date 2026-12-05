@@ -16,6 +16,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AnaliseSalva } from "../lib/regras/analise-edital";
 
 export const etapaLead = pgEnum("etapa_lead", [
   "lead",
@@ -367,6 +368,11 @@ export const editais = pgTable(
     situacaoPor: uuid("situacao_por").references(() => socios.id, { onDelete: "set null" }),
     situacaoEm: timestamp("situacao_em", { withTimezone: true }),
     vistoEm: timestamp("visto_em", { withTimezone: true }).notNull().defaultNow(),
+    /** Análise completa (IA ou exemplo), pedida por um sócio: AnaliseSalva sem o conteúdo de busca. */
+    analise: jsonb("analise").$type<AnaliseSalva>(),
+    analiseEm: timestamp("analise_em", { withTimezone: true }),
+    /** Quando os prazos foram para a Agenda (evita lançar duas vezes). */
+    agendaEm: timestamp("agenda_em", { withTimezone: true }),
     criadoEm,
   },
   (t) => [uniqueIndex("editais_fonte_chave_idx").on(t.fonte, t.chaveFonte), index("editais_prazo_idx").on(t.prazo)],

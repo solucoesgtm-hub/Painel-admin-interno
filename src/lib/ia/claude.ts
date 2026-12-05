@@ -29,10 +29,12 @@ export type ResultadoChamada<T> = {
 const LIMITE_MS = 280_000;
 
 export async function gerarEstruturado<T>(opcoes: {
-  /** Para que serve a chamada. Só "diagnostico" e "contrato" são aceitos. */
+  /** Para que serve a chamada. Só as finalidades de FINALIDADES_IA são aceitas. */
   finalidade: FinalidadeIa;
   sistema: string;
   mensagens: string[];
+  /** PDFs enviados antes das mensagens (base64), ex.: o edital oficial. Ficam em cache entre as tentativas. */
+  documentos?: { base64: string; titulo: string }[];
   esquema: z.ZodType<T>;
   /** Outro modelo só para esta chamada (padrão: CLAUDE_MODEL). */
   modelo?: string;
@@ -60,7 +62,21 @@ export async function gerarEstruturado<T>(opcoes: {
         ...(haiku ? {} : { thinking: { type: "adaptive" as const } }),
         output_config: { format: { type, schema }, ...(haiku ? {} : { effort: "medium" as const }) },
         system: [{ type: "text", text: opcoes.sistema, cache_control: { type: "ephemeral" } }],
-        messages: [{ role: "user", content: opcoes.mensagens.map((t) => ({ type: "text" as const, text: t })) }],
+        messages: [
+          {
+            role: "user",
+            content: [
+              ...(opcoes.documentos ?? []).map((d, i, todos) => ({
+                type: "document" as const,
+                source: { type: "base64" as const, media_type: "application/pdf" as const, data: d.base64 },
+                title: d.titulo,
+                // O PDF é a parte cara: na segunda tentativa, ele vem do cache.
+                ...(i === todos.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}),
+              })),
+              ...opcoes.mensagens.map((t) => ({ type: "text" as const, text: t })),
+            ],
+          },
+        ],
       });
       let caracteres = 0;
       for await (const ev of stream) {

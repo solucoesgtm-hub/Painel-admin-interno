@@ -1,11 +1,12 @@
 // Editais do radar. Cada execução grava os editais da fonte, fecha os que sumiram da lista oficial
 // e registra o resultado, tudo no mesmo lote. Mudanças de situação gravam no histórico.
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, notInArray, sql } from "drizzle-orm";
+import type { AnaliseSalva } from "@/lib/regras/analise-edital";
 import type { EditalEncontrado, EditalRadar, ExecucaoRadar, FonteEdital, SituacaoEdital } from "@/lib/regras/radar-editais";
 import { db } from "../index";
 import { editais, historico, radarExecucoes } from "../schema";
 
-type Linha = typeof editais.$inferSelect;
+type Linha = Omit<typeof editais.$inferSelect, "analise"> & { analise?: AnaliseSalva | null };
 
 function paraEdital(l: Linha): EditalRadar {
   return {
@@ -30,11 +31,17 @@ function paraEdital(l: Linha): EditalRadar {
     situacaoEm: l.situacaoEm ? l.situacaoEm.toISOString() : null,
     vistoEm: l.vistoEm.toISOString(),
     criadoEm: l.criadoEm.toISOString(),
+    analiseEm: l.analiseEm ? l.analiseEm.toISOString() : null,
+    ...(l.analise !== undefined ? { analise: l.analise } : {}),
+    agendaEm: l.agendaEm ? l.agendaEm.toISOString() : null,
   };
 }
 
+/** A lista não carrega o conteúdo das análises (pode ser grande). */
+const { analise: _semAnalise, ...colunasLista } = getTableColumns(editais);
+
 export async function listarEditais(): Promise<EditalRadar[]> {
-  const linhas = await db.select().from(editais).orderBy(desc(editais.criadoEm)).limit(500);
+  const linhas = await db.select(colunasLista).from(editais).orderBy(desc(editais.criadoEm)).limit(500);
   return linhas.map(paraEdital);
 }
 
@@ -129,6 +136,31 @@ export async function mudarSituacao(id: string, situacao: SituacaoEdital, socioI
   await db.batch([
     db.update(editais).set({ situacao, situacaoPor: socioId, situacaoEm: new Date() }).where(eq(editais.id, id)),
     db.insert(historico).values({ atorTipo: "socio", atorId: socioId, acao: "editou", entidade: "edital", entidadeId: id, detalhes: { nome: e.titulo, de: e.situacao, para: situacao } }),
+  ]);
+  return true;
+}
+
+/** Grava a análise completa do edital e o histórico no mesmo lote. */
+export async function salvarAnalise(id: string, analise: AnaliseSalva, socioId: string) {
+  const [e] = await db.select({ titulo: editais.titulo }).from(editais).where(eq(editais.id, id));
+  if (!e) return false;
+  await db.batch([
+    db.update(editais).set({ analise, analiseEm: new Date(analise.criadoEm) }).where(eq(editais.id, id)),
+    db.insert(historico).values({
+      atorTipo: "socio", atorId: socioId, acao: "executou", entidade: "edital", entidadeId: id,
+      detalhes: { nome: `Análise — ${e.titulo}`, modelo: analise.modelo, exemplo: analise.exemplo },
+    }),
+  ]);
+  return true;
+}
+
+/** Marca que os prazos foram para a Agenda. */
+export async function marcarAgenda(id: string, socioId: string, quantas: number) {
+  const [e] = await db.select({ titulo: editais.titulo }).from(editais).where(eq(editais.id, id));
+  if (!e) return false;
+  await db.batch([
+    db.update(editais).set({ agendaEm: new Date() }).where(eq(editais.id, id)),
+    db.insert(historico).values({ atorTipo: "socio", atorId: socioId, acao: "criou", entidade: "edital", entidadeId: id, detalhes: { nome: `Prazos na Agenda (${quantas}) — ${e.titulo}` } }),
   ]);
   return true;
 }

@@ -119,6 +119,7 @@ describe("trava de uso da IA", () => {
   it("só libera contratos e relatório do diagnóstico", () => {
     expect(bloqueioIa({ ...base, finalidade: "diagnostico" })).toBeNull();
     expect(bloqueioIa({ ...base, finalidade: "contrato" })).toBeNull();
+    expect(bloqueioIa({ ...base, finalidade: "edital" })).toBeNull();
     expect(bloqueioIa({ ...base, finalidade: "email" })).toMatch(/reservada/);
     expect(bloqueioIa({ ...base, finalidade: undefined })).toMatch(/reservada/);
   });
