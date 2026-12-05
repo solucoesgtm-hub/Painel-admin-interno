@@ -1,9 +1,11 @@
 // Análise completa do edital na ficha: recomendação, valores, cronograma, fases, critérios, documentos,
 // requisitos marcados contra o perfil da GTM (com página e trecho) e pontos de atenção.
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, CircleHelp, FileText, ListChecks, Scale, XCircle, type LucideIcon } from "lucide-react";
 import { CabecalhoCartao, Cartao, cn, Etiqueta, type Tom } from "@/components/ui/base";
 import { brl, data, dataHora } from "@/lib/formato";
 import { NOME_DECISAO, requisitosDaAnalise, vereditoDaAnalise, type AnaliseEdital, type AnaliseSalva } from "@/lib/regras/analise-edital";
+import { cruzarDocumento, type CruzamentoDocumento, type DocumentoEmpresa } from "@/lib/regras/documentos";
 import type { Marcacao } from "@/lib/regras/editais";
 
 const MARCACAO: Record<Marcacao, { nome: string; icone: LucideIcon; classe: string }> = {
@@ -18,8 +20,11 @@ const ICONE_DECISAO: Record<AnaliseEdital["recomendacao"]["decisao"], LucideIcon
 const Pagina = ({ n }: { n: number | null }) =>
   n ? <span className="numeros whitespace-nowrap text-xs text-tinta-3">p. {n}</span> : <span className="whitespace-nowrap text-xs text-tinta-3">sem página</span>;
 
-export function AnaliseCompleta({ analise }: { analise: AnaliseSalva }) {
+export function AnaliseCompleta({ analise, documentosGtm, hoje }: { analise: AnaliseSalva; documentosGtm: DocumentoEmpresa[]; hoje: string }) {
   const a = analise.conteudo;
+  // Cada documento pedido no edital x o que a GTM tem cadastrado em Documentos e certidões.
+  const cruzamentos = a.documentos.map((d) => cruzarDocumento(d.documento, documentosGtm, hoje).filter((c) => c.tipo !== "desconhecido"));
+  const pendentes = cruzamentos.flat().filter((c) => c.tipo !== "tem").length;
   const requisitos = requisitosDaAnalise(a);
   const veredito = vereditoDaAnalise(a);
   const textoVeredito =
@@ -125,7 +130,11 @@ export function AnaliseCompleta({ analise }: { analise: AnaliseSalva }) {
           )}
         </Cartao>
         <Cartao className="animate-surgir">
-          <CabecalhoCartao titulo="Documentos exigidos" />
+          <CabecalhoCartao
+            titulo="Documentos exigidos"
+            descricao={cruzamentos.some((c) => c.length) ? (pendentes ? `${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"} na GTM` : "A GTM tem os que o Hub reconhece") : undefined}
+            acao={<Link href="/empresa/documentos" className="inline-flex min-h-11 items-center text-sm font-medium text-azul-escuro hover:underline">Documentos da GTM</Link>}
+          />
           {a.documentos.length === 0 ? (
             <Vazio>Lista de documentos não encontrada: conferir no edital.</Vazio>
           ) : (
@@ -137,6 +146,11 @@ export function AnaliseCompleta({ analise }: { analise: AnaliseSalva }) {
                     <span>
                       <span className="text-tinta">{d.documento}</span>
                       <span className="block text-xs text-tinta-3">{d.quando}</span>
+                      {cruzamentos[i]!.length > 0 && (
+                        <span className="mt-1.5 flex flex-wrap gap-1.5">
+                          {cruzamentos[i]!.map((c, j) => <EtiquetaCruzamento key={j} c={c} />)}
+                        </span>
+                      )}
                     </span>
                   </span>
                   <Pagina n={d.pagina} />
@@ -199,6 +213,13 @@ function Item({ rotulo, children }: { rotulo: string; children: React.ReactNode 
       <dd className="mt-0.5 text-tinta">{children}</dd>
     </div>
   );
+}
+
+function EtiquetaCruzamento({ c }: { c: CruzamentoDocumento }) {
+  if (c.tipo === "tem") return <Etiqueta tom="ok" icone={CheckCircle2}>A GTM tem{c.documento.validade ? ` · até ${data(c.documento.validade)}` : ""}</Etiqueta>;
+  if (c.tipo === "vencido") return <Etiqueta tom="risco" icone={XCircle}>{c.documento.nome} vencida</Etiqueta>;
+  if (c.tipo === "falta") return <Etiqueta tom="alerta" icone={AlertTriangle}>Falta: {c.nome}</Etiqueta>;
+  return null;
 }
 
 const Vazio = ({ children }: { children: React.ReactNode }) => <p className="px-5 py-4 text-sm text-tinta-3 sm:px-6">{children}</p>;

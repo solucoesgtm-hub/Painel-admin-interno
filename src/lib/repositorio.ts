@@ -3,7 +3,7 @@
 // Sem ela, o Hub roda em modo demonstração com dados fictícios em memória.
 import "server-only";
 import { cache } from "react";
-import { CONTRATOS, EDITAIS_DEMO, EXECUCOES_DEMO, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
+import { CONTRATOS, DOCUMENTOS_DEMO, EDITAIS_DEMO, EXECUCOES_DEMO, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
 import type { DadosEvento } from "./regras/agenda";
 import { MINUTOS_PARA_APAGAR, podeApagar, type Mensagem } from "./regras/chat";
 import { EMPRESA_VAZIA, type ContratoCliente, type DadosContrato, type DadosEmpresa } from "./regras/empresa";
@@ -13,6 +13,7 @@ import type { DadosItem, Lembrete } from "./regras/lembretes";
 import type { Ideia, Marcador } from "./regras/ideias";
 import type { DadosAprovarPost, EdicaoMuse, Post, RelatorioMuse, TipoMuse, TurnoMuse } from "./regras/muse";
 import type { AnaliseSalva } from "./regras/analise-edital";
+import type { DadosDocumento, DocumentoEmpresa } from "./regras/documentos";
 import { NOME_SITUACAO_EDITAL, type EditalEncontrado, type EditalRadar, type ExecucaoRadar, type FonteEdital, type SituacaoEdital } from "./regras/radar-editais";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
 import {
@@ -60,6 +61,7 @@ type Memoria = {
   sugestoesDecididas?: string[];
   editais?: EditalRadar[];
   execucoesRadar?: ExecucaoRadar[];
+  documentos?: DocumentoEmpresa[];
 };
 const g = globalThis as unknown as { __gtmMemoria?: Memoria };
 function memoria(): Memoria {
@@ -1312,6 +1314,47 @@ export async function cancelarPostMuse(id: string, socio: { id: string; nome: st
     return true;
   }
   return (await consultasMuse()).cancelarPost(id, socio.id, nome);
+}
+
+/* ---------------- Documentos da GTM (certidões, CCMEI, atestados) ---------------- */
+async function consultasDocumentos() {
+  return import("@/db/consultas/documentos");
+}
+
+export async function listarDocumentos(): Promise<DocumentoEmpresa[]> {
+  if (modoDemo) return (memoria().documentos ??= structuredClone(DOCUMENTOS_DEMO));
+  return (await consultasDocumentos()).listarDocumentos();
+}
+
+/** Cria (sem id) ou edita. Devolve o id, ou null se o documento não existe. */
+export async function salvarDocumento(d: DadosDocumento, socio: { id: string; nome: string }): Promise<string | null> {
+  if (!modoDemo) return (await consultasDocumentos()).salvarDocumento(d, socio.id);
+  const lista = await listarDocumentos();
+  const anterior = d.id ? lista.find((x) => x.id === d.id) : undefined;
+  if (d.id && !anterior) return null;
+  const novo: DocumentoEmpresa = {
+    id: d.id ?? `demo-doc-${crypto.randomUUID().slice(0, 8)}`,
+    tipo: d.tipo,
+    nome: d.nome,
+    validade: d.validade || null,
+    emitidoEm: d.emitidoEm || null,
+    link: d.link,
+    observacoes: d.observacoes,
+    atualizadoEm: new Date().toISOString(),
+  };
+  memoria().documentos = anterior ? lista.map((x) => (x.id === novo.id ? novo : x)) : [...lista, novo];
+  registrar(socio.nome, anterior ? "editou" : "criou", "documento", d.nome);
+  return novo.id;
+}
+
+export async function excluirDocumento(id: string, socio: { id: string; nome: string }): Promise<boolean> {
+  if (!modoDemo) return (await consultasDocumentos()).excluirDocumento(id, socio.id);
+  const lista = await listarDocumentos();
+  const alvo = lista.find((x) => x.id === id);
+  if (!alvo) return false;
+  memoria().documentos = lista.filter((x) => x.id !== id);
+  registrar(socio.nome, "excluiu", "documento", alvo.nome);
+  return true;
 }
 
 /* ---------------- Editais (radar) ---------------- */

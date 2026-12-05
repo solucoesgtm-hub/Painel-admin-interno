@@ -24,7 +24,7 @@ function autorizado(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   const resultado = await executarRadar();
-  // Uma vez por dia: editais novos, lembretes de prazo e fontes com falha viram notificação.
+  // Uma vez por dia: editais novos, prazos, certidões vencendo e fontes com falha viram notificação.
   const alertas = await enviarAlertasDoRadar(resultado, { lembretes: true }).catch((e) => ({ erro: e instanceof Error ? e.message : "falha nos alertas" }));
   return NextResponse.json({ ok: resultado.every((r) => r.ok), resultado: resultado.map(({ novasChaves: _, ...r }) => r), alertas });
 }

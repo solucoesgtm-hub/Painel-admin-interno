@@ -6,7 +6,8 @@ import { brl, data, dataHora } from "@/lib/formato";
 import { avaliarEncaixe, diasAtePrazo, NOME_FONTE, NOME_PUBLICO, NOME_TIPO_EDITAL, type MotivoEncaixe } from "@/lib/regras/radar-editais";
 import { estadoIa } from "@/lib/ia/estado";
 import { datasParaAgenda } from "@/lib/regras/analise-edital";
-import { buscarEditalRadar, buscarEmpresa, listarSocios } from "@/lib/repositorio";
+import { buscarEditalRadar, buscarEmpresa, listarDocumentos, listarSocios } from "@/lib/repositorio";
+import { hojeISO } from "@/lib/formato";
 import { exigirSocio } from "@/lib/sessao";
 import { EtiquetaEncaixe, EtiquetaSituacao, perfilDaEmpresa } from "../comum";
 import { BotaoAgenda } from "./agenda";
@@ -30,7 +31,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
   const socio = await exigirSocio();
   const { id } = await params;
   if (!/^[\w-]{1,64}$/.test(id)) notFound();
-  const [e, empresa, ia, socios] = await Promise.all([buscarEditalRadar(id).catch(() => null), buscarEmpresa(), estadoIa(), listarSocios()]);
+  const [e, empresa, ia, socios, documentosGtm] = await Promise.all([buscarEditalRadar(id).catch(() => null), buscarEmpresa(), estadoIa(), listarSocios(), listarDocumentos().catch(() => [])]);
   if (!e) notFound();
   const agora = new Date();
   const encaixe = avaliarEncaixe(e, perfilDaEmpresa(empresa), agora);
@@ -129,7 +130,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
             </div>
           </Cartao>
 
-          {analise && <AnaliseCompleta analise={analise} />}
+          {analise && <AnaliseCompleta analise={analise} documentosGtm={documentosGtm} hoje={hojeISO(agora)} />}
         </div>
 
         <Cartao className="animate-surgir escala-2">

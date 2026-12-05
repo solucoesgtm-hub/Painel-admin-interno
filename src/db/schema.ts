@@ -393,6 +393,24 @@ export const radarExecucoes = pgTable(
   (t) => [index("radar_execucoes_criado_idx").on(t.criadoEm)],
 );
 
+/** Documentos da GTM para editais e licitações (certidões com validade, CCMEI, atestados). O arquivo fica no link. */
+export const documentosEmpresa = pgTable(
+  "documentos_empresa",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tipo: text("tipo").notNull(),
+    nome: text("nome").notNull(),
+    validade: date("validade"),
+    emitidoEm: date("emitido_em"),
+    link: text("link").notNull().default(""),
+    observacoes: text("observacoes").notNull().default(""),
+    atualizadoPor: uuid("atualizado_por").references(() => socios.id),
+    criadoEm,
+    atualizadoEm,
+  },
+  (t) => [index("documentos_empresa_validade_idx").on(t.validade)],
+);
+
 export const leadsRelacoes = relations(leads, ({ one, many }) => ({
   dono: one(socios, { fields: [leads.donoId], references: [socios.id] }),
   diagnosticos: many(diagnosticos),

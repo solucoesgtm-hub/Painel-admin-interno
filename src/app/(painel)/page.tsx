@@ -20,12 +20,13 @@ import { Avatar, CabecalhoCartao, Cartao, LinkIcone, cn, type Tom } from "@/comp
 import { Contagem } from "@/components/ui/contagem";
 import { ResumoDia, type CompromissoResumo, type DiaResumo } from "@/components/resumo-dia";
 import { lerCaixa, meiDoAno } from "@/lib/caixa";
-import { aprovacoesPendentes, certidoesGtm, mensalidadesExemplo } from "@/lib/demonstracao";
+import { aprovacoesPendentes, mensalidadesExemplo } from "@/lib/demonstracao";
+import { certidoesPedindoAtencao } from "@/lib/regras/documentos";
 import { FUSO, brl, dataCurta, diasEntre, hojeISO, paraData, pct, relativo, somarDias } from "@/lib/formato";
 import { AGENDA_GTM } from "@/lib/regras/agenda";
 import { mensalidadesDoMes, situacaoMensalidade } from "@/lib/regras/financeiro";
 import { ETAPAS, estaParado, type EtapaId } from "@/lib/regras/funil";
-import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios , listarEditaisRadar } from "@/lib/repositorio";
+import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios , listarEditaisRadar, listarDocumentos } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 import { fotoDoSocio } from "@/lib/regras/avatar";
 import { BotaoTexto } from "@/components/ui/botao-link";
@@ -91,7 +92,7 @@ export default async function Inicio() {
     .filter((e) => e.situacao === "inscrever" && e.prazo !== null)
     .map((e) => ({ ...e, dia: diaDoPrazo(e.prazo!) }))
     .filter((e) => diasEntre(hoje, e.dia) >= 0 && diasEntre(hoje, e.dia) <= 7);
-  const certidoes = certidoesGtm().filter((c) => diasEntre(hoje, c.validade) <= 15);
+  const certidoes = certidoesPedindoAtencao(await listarDocumentos().catch(() => []), hoje).map(({ d }) => ({ id: d.id, nome: d.nome, validade: d.validade! }));
   const ano = Number(hoje.slice(0, 4));
   const mei = meiDoAno(ano, caixa.faturadoNoAno, empresa.abertura || null);
 
@@ -110,7 +111,7 @@ export default async function Inicio() {
       titulo: `${e.titulo.slice(0, 70)} vence ${relativo(e.dia)}`, detalhe: e.valor !== null ? `${brl(e.valor)} · ${e.orgao}` : e.orgao, acao: "Abrir" });
   for (const c of certidoes) {
     const d = diasEntre(hoje, c.validade);
-    prioridades.push({ id: `cert-${c.nome}`, tom: d < 0 ? "risco" : "alerta", icone: BadgeCheck, href: "/editais",
+    prioridades.push({ id: `cert-${c.id}`, tom: d < 0 ? "risco" : "alerta", icone: BadgeCheck, href: "/empresa/documentos",
       titulo: d < 0 ? `${c.nome} vencida` : `${c.nome} vence ${relativo(c.validade)}`,
       detalhe: "Renove antes de enviar qualquer edital.", acao: "Ver" });
   }

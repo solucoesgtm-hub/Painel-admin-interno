@@ -26,6 +26,11 @@
 - Centelha: a lista "Inscrições abertas" da página inicial fica escondida e desatualizada. O Centelha ES sai no edital da FAPES, que já é lido.
 - BNDES: a lista de desafios não traz prazo; o encaixe marca "conferir no link".
 
+## Documentos e certidões
+- Os arquivos ficam no Google Drive (o Hub guarda o link). Se quiserem os PDFs dentro do Hub, falta o bucket (R2).
+- A certidão municipal de Marilândia não tem link de emissão cadastrado: conferir se a prefeitura emite on-line.
+- O link da SEFAZ-ES leva à página de orientações; o endereço direto da emissão não foi confirmado.
+
 ## Licitações (PNCP)
 - A API de consulta do PNCP leva ~20 s por página e às vezes derruba a conexão (cada pedido tenta 3 vezes). Se a rotina das 6h passar de 300 s ou falhar com frequência, reduzir a janela de 180 dias ou ler o ES em duas rotinas.
 - Uma mesma compra às vezes aparece duas vezes no PNCP (dois números de controle com o mesmo objeto). Ficam as duas na lista.

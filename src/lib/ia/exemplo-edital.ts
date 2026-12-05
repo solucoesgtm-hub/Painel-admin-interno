@@ -23,11 +23,15 @@ export function exemploAnaliseEdital(e: EditalRadar): AnaliseEdital {
       : [],
     fases: [],
     criterios: [],
-    documentos: [],
+    // Sem ler o PDF: os documentos que esse tipo de chamada costuma pedir, para conferir no edital.
+    documentos: (e.tipo === "licitacao"
+      ? ["Certidões negativas federal, estadual e municipal", "Certificado de regularidade do FGTS (CRF)", "Certidão negativa de débitos trabalhistas (CNDT)", "CCMEI ou ato constitutivo", "Atestado de capacidade técnica"]
+      : ["CCMEI ou ato constitutivo", "Cartão CNPJ", "Certidões negativas federal e do FGTS", "Certidão negativa de débitos trabalhistas (CNDT)"]
+    ).map((documento) => ({ documento, quando: "Costuma ser pedido: conferir no edital", pagina: null })),
     requisitos: [
       { texto: "Porte aceito (MEI, micro ou startup)", eliminatorio: true, marcacao: "verificar", pagina: null, trecho: "", perfil: "GTM é MEI" },
       { texto: "Sede ou atuação no estado exigido", eliminatorio: true, marcacao: "verificar", pagina: null, trecho: "", perfil: "Sede no ES" },
-      { texto: "Regularidade fiscal (certidões negativas)", eliminatorio: true, marcacao: "verificar", pagina: null, trecho: "", perfil: "Conferir certidões em Nossa empresa" },
+      { texto: "Regularidade fiscal (certidões negativas)", eliminatorio: true, marcacao: "verificar", pagina: null, trecho: "", perfil: "Conferir em Documentos e certidões" },
     ],
     pontosAtencao: ["Exemplo sem IA: nenhum ponto foi lido do PDF. Abra o edital oficial antes de decidir."],
     recomendacao: { decisao: "avaliar", texto: "Sem a leitura do edital, a decisão fica para os sócios depois de abrir o PDF oficial." },

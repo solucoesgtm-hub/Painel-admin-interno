@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CalendarX2,
   FileSignature,
+  FolderCheck,
   Globe,
   Info,
   KeyRound,
@@ -35,7 +36,9 @@ import {
 import { lerCaixa, meiDoAno } from "@/lib/caixa";
 import { brl, data, dataCurta, diaSemana, hojeISO, pct, somarDias } from "@/lib/formato";
 import { camposFaltando, estadoContrato, resumoContratos, usuarioInstagram } from "@/lib/regras/empresa";
-import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios } from "@/lib/repositorio";
+import { buscarEmpresa, listarContratos, listarDocumentos, listarEventos, listarLeads, listarSocios } from "@/lib/repositorio";
+import { certidoesPedindoAtencao, INFO_DOCUMENTO, TIPOS_DOCUMENTO } from "@/lib/regras/documentos";
+import { EtiquetaDocumento } from "./documentos/comum";
 import { emailContaServico } from "@/lib/google-agenda";
 import { exigirSocio } from "@/lib/sessao";
 import { BotaoNovoContrato, EtiquetaContrato } from "../contratos/gestao";
@@ -48,14 +51,18 @@ export const metadata: Metadata = { title: "Nossa empresa" };
 export default async function NossaEmpresa() {
   await exigirSocio();
   const hoje = hojeISO();
-  const [empresa, socios, contratos, leads, agenda, caixa] = await Promise.all([
+  const [empresa, socios, contratos, leads, agenda, caixa, documentos] = await Promise.all([
     buscarEmpresa(),
     listarSocios(),
     listarContratos(),
     listarLeads(),
     listarEventos(hoje, somarDias(hoje, 7)),
     lerCaixa(hoje),
+    listarDocumentos().catch(() => []),
   ]);
+  const tiposCertidao = TIPOS_DOCUMENTO.filter((t) => INFO_DOCUMENTO[t].certidao);
+  const certidoesCadastradas = tiposCertidao.filter((t) => documentos.some((d) => d.tipo === t)).length;
+  const certidoesAtencao = certidoesPedindoAtencao(documentos, hoje);
 
   const faltando = camposFaltando(empresa);
   const resumo = resumoContratos(contratos);
@@ -241,6 +248,30 @@ export default async function NossaEmpresa() {
             <BotaoNovoContrato leads={leads.filter((l) => l.etapa !== "perdido").map((l) => ({ id: l.id, nome: l.nome }))} />
             <BotaoLink href="/contratos" variante="secundario" icone={FileSignature}>Gerir contratos</BotaoLink>
           </div>
+        </Cartao>
+
+        {/* Documentos e certidões */}
+        <Cartao className="animate-surgir escala-5 xl:col-span-3">
+          <CabecalhoCartao
+            titulo="Documentos e certidões"
+            descricao={`${certidoesCadastradas} de ${tiposCertidao.length} certidões cadastradas · ${documentos.length - documentos.filter((d) => INFO_DOCUMENTO[d.tipo].certidao).length} outros documentos`}
+            acao={<BotaoLink href="/empresa/documentos" variante="fantasma" icone={ArrowRight} className="flex-row-reverse">Documentos</BotaoLink>}
+          />
+          {certidoesAtencao.length > 0 ? (
+            <ul className="divide-y divide-areia">
+              {certidoesAtencao.map(({ d, s }) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 sm:px-6">
+                  <span className="text-sm font-medium text-tinta">{d.nome}</span>
+                  <EtiquetaDocumento situacao={s} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="flex items-center gap-2 px-5 py-4 text-sm text-tinta-3 sm:px-6">
+              <FolderCheck aria-hidden className="size-4 shrink-0 text-ok" />
+              {certidoesCadastradas === 0 ? "Nenhuma certidão cadastrada ainda. Cadastre para receber aviso antes de vencer." : "Nenhuma certidão vencida ou vencendo nos próximos 15 dias."}
+            </p>
+          )}
         </Cartao>
 
         {/* Agenda */}

@@ -62,6 +62,16 @@ de funcionalidade. Não copiamos código, dados nem textos dele: buscamos direto
      edital novo que encaixa (depois de cada busca), prazo dos marcados "Vamos inscrever" a 7, 3 e 1 dia
      (rotina das 6h) e fonte que falhou duas buscas seguidas (avisa uma vez).
 
+5. Documentos e certidões da GTM (Nossa empresa → Documentos, `/empresa/documentos`). Feito:
+   - Tabela `documentos_empresa` (migração 0015): tipo, nome, validade, emissão, link do arquivo e observações.
+     O arquivo fica no Google Drive da GTM; o Hub guarda só o link.
+   - Certidões federal, estadual, municipal, FGTS, trabalhista e de falência, com link oficial para emitir;
+     CCMEI, cartão CNPJ, atestados de capacidade técnica e currículos.
+   - Aviso no celular 15 e 3 dias antes de uma certidão vencer e no dia seguinte ao vencimento (rotina das 6h);
+     certidões vencidas ou vencendo também aparecem no Início e em Nossa empresa.
+   - Na ficha do edital analisado, cada documento exigido mostra se a GTM tem, se está vencido ou se falta
+     (`regras/documentos.ts`, reconhecimento por palavras do texto do edital).
+
 ## Riscos
 - Sites dos órgãos mudam de formato: cada leitor tem teste com página salva e o radar registra falhas
   por fonte, em vez de parar tudo.

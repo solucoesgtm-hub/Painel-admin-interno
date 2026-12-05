@@ -1,6 +1,7 @@
 // Dados de demonstração — TODOS FICTÍCIOS. Usados enquanto o Neon não está configurado.
 // As datas são relativas a hoje, para a demonstração nunca ficar velha.
 import { hojeISO, somarDias } from "../formato";
+import type { DocumentoEmpresa } from "../regras/documentos";
 import type { EtapaId } from "../regras/funil";
 import type { EditalRadar, ExecucaoRadar } from "../regras/radar-editais";
 import type { RelatorioMuse } from "../regras/muse";
@@ -162,6 +163,15 @@ export const EDITAIS_DEMO: EditalRadar[] = [
   ed("demo-ed-7", 12, { fonte: "pncp", chaveFonte: "00000000000191-1-000099/2026", orgao: "Prefeitura Exemplo", titulo: "Desenvolvimento de sistema web de agendamento para a Secretaria de Saúde (exemplo)", resumo: "Contratação de empresa para desenvolvimento de sistema web de agendamento de consultas, com implantação e treinamento. Exclusiva para ME/EPP.\n\nÓrgão: Prefeitura Exemplo (Cidade Exemplo/ES).", link: "https://exemplo.test/pncp", pdfUrl: null, tipo: "licitacao", publico: [], uf: "ES", tema: "Pregão - Eletrônico", valor: 72000, valorRotulo: "valor estimado da contratação" }),
 ];
 
+/** Documentos fictícios da GTM (certidões com validades variadas, para a demonstração mostrar os avisos). */
+export const DOCUMENTOS_DEMO: DocumentoEmpresa[] = [
+  { id: "demo-doc-1", tipo: "cnd_federal", nome: "Certidão federal (Receita e PGFN)", validade: d(64), emitidoEm: d(-116), link: "", observacoes: "", atualizadoEm: ts(-116, "09:00") },
+  { id: "demo-doc-2", tipo: "crf_fgts", nome: "Certificado de regularidade do FGTS", validade: d(9), emitidoEm: d(-21), link: "", observacoes: "", atualizadoEm: ts(-21, "09:00") },
+  { id: "demo-doc-3", tipo: "cnd_estadual", nome: "Certidão estadual (SEFAZ-ES)", validade: d(120), emitidoEm: d(-60), link: "", observacoes: "", atualizadoEm: ts(-60, "09:00") },
+  { id: "demo-doc-4", tipo: "cnd_municipal", nome: "Certidão municipal", validade: d(-2), emitidoEm: d(-92), link: "", observacoes: "Pedir na prefeitura.", atualizadoEm: ts(-92, "09:00") },
+  { id: "demo-doc-5", tipo: "ccmei", nome: "CCMEI", validade: null, emitidoEm: null, link: "https://exemplo.test/ccmei.pdf", observacoes: "", atualizadoEm: ts(-30, "09:00") },
+];
+
 export const EXECUCOES_DEMO: ExecucaoRadar[] = [
   { fonte: "fapes", ok: true, encontrados: 2, novos: 0, erro: null, criadoEm: ts(0, "06:00") },
   { fonte: "finep", ok: true, encontrados: 2, novos: 1, erro: null, criadoEm: ts(0, "06:00") },
@@ -175,12 +185,6 @@ export const PERFIL_GTM = {
   abertura: MEI.abertura,
   municipio: "Marilândia, ES",
   socios: ["Gabriel — Tecnologia", "Thalis — Comercial", "Mateus — Financeiro"],
-  certidoes: [
-    { nome: "Certidão negativa federal", validade: d(64) },
-    { nome: "Certidão FGTS", validade: d(9) },
-    { nome: "Certidão estadual", validade: d(120) },
-    { nome: "Certidão municipal", validade: d(-2) },
-  ],
 };
 
 // ---------- Projetos, contratos, produtos ----------
