@@ -4,20 +4,22 @@ import { z } from "zod";
 import type { AnaliseSalva } from "./analise-edital";
 import type { DadosEmpresa } from "./empresa";
 
-export const FONTES_EDITAIS = ["fapes", "finep", "cnpq", "bndes"] as const;
+export const FONTES_EDITAIS = ["fapes", "finep", "cnpq", "bndes", "pncp"] as const;
 export type FonteEdital = (typeof FONTES_EDITAIS)[number];
-export const NOME_FONTE: Record<FonteEdital, string> = { fapes: "FAPES", finep: "FINEP", cnpq: "CNPq", bndes: "BNDES" };
+export const NOME_FONTE: Record<FonteEdital, string> = { fapes: "FAPES", finep: "FINEP", cnpq: "CNPq", bndes: "BNDES", pncp: "PNCP" };
 
 /**
  * Subvenção = dinheiro sem devolução; crédito = financiamento a devolver; investimento = aporte/aceleração;
- * contratação = o órgão compra o teste ou o desenvolvimento de uma solução inovadora (CPSI, Lei Complementar 182/2021).
+ * contratação = o órgão compra o teste ou o desenvolvimento de uma solução inovadora (CPSI, Lei Complementar 182/2021);
+ * licitação = compra pública comum (pregão, dispensa, concorrência), em que a GTM vende ao governo.
  */
-export const TIPOS_EDITAL = ["subvencao", "investimento", "contratacao", "credito", "premio", "outro"] as const;
+export const TIPOS_EDITAL = ["subvencao", "investimento", "contratacao", "licitacao", "credito", "premio", "outro"] as const;
 export type TipoEdital = (typeof TIPOS_EDITAL)[number];
 export const NOME_TIPO_EDITAL: Record<TipoEdital, string> = {
   subvencao: "Subvenção",
   investimento: "Investimento e aceleração",
   contratacao: "Contratação de solução",
+  licitacao: "Licitação",
   credito: "Crédito",
   premio: "Prêmio e apoio",
   outro: "Outro",
@@ -192,7 +194,8 @@ const TEMAS_DISTANTES: [RegExp, string][] = [
  * Impeditivo derruba para "Não encaixa"; ponto de atenção deixa em "Talvez";
  * "Encaixa" pede afinidade de tema e público que inclua empresa pequena ou startup.
  */
-export function avaliarEncaixe(e: Pick<EditalEncontrado, "titulo" | "resumo" | "publico" | "uf" | "prazo" | "tipo" | "tema">, perfil: PerfilEncaixe, agora = new Date()): Encaixe {
+export function avaliarEncaixe(e: Pick<EditalEncontrado, "titulo" | "resumo" | "publico" | "uf" | "prazo" | "tipo" | "tema"> & { valor?: number | null }, perfil: PerfilEncaixe, agora = new Date()): Encaixe {
+  if (e.tipo === "licitacao") return avaliarLicitacao(e, perfil, agora);
   const motivos: MotivoEncaixe[] = [];
   const texto = ` ${semAcento(`${e.titulo} ${e.resumo} ${e.tema ?? ""}`)} `;
   const pub = new Set(e.publico);
@@ -256,6 +259,50 @@ export function avaliarEncaixe(e: Pick<EditalEncontrado, "titulo" | "resumo" | "
   if (e.tipo === "contratacao" && !e.prazo) motivos.push({ tipo: "atencao", texto: "Desafio em andamento sem prazo na lista: confira no link se ainda recebe propostas." });
 
   const nivel: NivelEncaixe = motivos.some((m) => m.tipo === "impeditivo") ? "nao" : motivos.some((m) => m.tipo === "atencao") ? "talvez" : "encaixa";
+  const ordem = { impeditivo: 0, atencao: 1, bom: 2 };
+  return { nivel, motivos: motivos.sort((a, b) => ordem[a.tipo] - ordem[b.tipo]) };
+}
+
+/** Até este valor, a Lei Complementar 123 (art. 48, I) manda reservar a disputa a ME e EPP. */
+export const LIMITE_EXCLUSIVO_ME = 80_000;
+/** Acima disto, a licitação costuma pedir atestados de obras parecidas, garantias e equipe grande. */
+const VALOR_ALTO = 1_500_000;
+
+/**
+ * Encaixe de uma licitação (a GTM como fornecedora): tema de software sob medida, modalidade,
+ * valor, região e exclusividade para ME/EPP. Compra de licença pronta ou equipamento pede atenção (seria revenda).
+ */
+function avaliarLicitacao(e: Pick<EditalEncontrado, "titulo" | "resumo" | "uf" | "prazo" | "tema"> & { valor?: number | null }, perfil: PerfilEncaixe, agora: Date): Encaixe {
+  const motivos: MotivoEncaixe[] = [];
+  const texto = ` ${semAcento(`${e.titulo} ${e.resumo}`)} `;
+  const modalidade = semAcento(e.tema ?? "");
+
+  if (e.prazo && Date.parse(e.prazo) < agora.getTime()) motivos.push({ tipo: "impeditivo", texto: "Prazo para propostas já passou." });
+
+  if (e.uf === perfil.uf) motivos.push({ tipo: "bom", texto: `Órgão do ${perfil.uf}, onde a GTM tem sede.` });
+  else if (e.uf) motivos.push({ tipo: "atencao", texto: `Órgão de ${e.uf}: confirmar se o serviço pode ser feito a distância.` });
+
+  if (/dispensa/.test(modalidade)) motivos.push({ tipo: "bom", texto: "Dispensa: disputa rápida, com menos documentos." });
+  else if (/pregao/.test(modalidade)) motivos.push({ tipo: "bom", texto: "Pregão eletrônico: disputa por preço, feita on-line." });
+  else if (/concorrencia/.test(modalidade)) motivos.push({ tipo: "atencao", texto: "Concorrência: costuma pedir mais documentos e qualificação técnica." });
+  else if (/credenciamento/.test(modalidade)) motivos.push({ tipo: "atencao", texto: "Credenciamento: conferir as condições fixas de preço e serviço." });
+  else if (/inexigibilidade/.test(modalidade)) motivos.push({ tipo: "impeditivo", texto: "Inexigibilidade: contratação direta de um fornecedor já escolhido." });
+
+  if (/\bexclusiv[ao]s?\b[^.]{0,60}\b(me|epp|microempresas?|pequeno porte)\b/.test(texto)) motivos.push({ tipo: "bom", texto: "Exclusiva para ME e EPP." });
+  if (e.valor !== null && e.valor !== undefined) {
+    if (e.valor <= LIMITE_EXCLUSIVO_ME) motivos.push({ tipo: "bom", texto: "Até R$ 80 mil: faixa reservada a micro e pequenas empresas." });
+    else if (e.valor > VALOR_ALTO) motivos.push({ tipo: "atencao", texto: "Valor alto: costuma exigir atestados de contratos parecidos e garantias." });
+  }
+
+  const revenda = /\b(aquisicao de (licencas?|equipamentos?|computadores|notebooks?|impressoras?)|licencas? de (uso|software)|locacao de (equipamentos?|impressoras?)|hardware|microcomputadores?|outsourcing de impressao|fornecimento de acesso|cessao (de )?(direitos? de )?uso|subscric(ao|oes)|assinaturas?|licenciamento)\b/.test(texto);
+  const sobMedida = /\b(desenvolvimento (de|e manutencao de) (sistemas?|software|aplicativos?|sites?|portal|portais|solucoes?)|sob medida|customizad|chatbot|inteligencia artificial|automacao de (atendimento|processos?)|aplicativos? (movel|moveis|mobile|web)|site institucional|portal (web|institucional)|fabrica de software)/.test(texto);
+  if (revenda) motivos.push({ tipo: "atencao", texto: "Compra ou assinatura de licença, plataforma pronta ou equipamento: a GTM teria que revender, não desenvolver." });
+  if (sobMedida) motivos.push({ tipo: "bom", texto: "Serviço de desenvolvimento ou automação, o que a GTM faz." });
+  else if (!revenda) motivos.push({ tipo: "atencao", texto: "Sistema pronto ou serviço de TI genérico: conferir o termo de referência." });
+
+  motivos.push({ tipo: "atencao", texto: "Licitação pede certidões em dia (federal, estadual, municipal, FGTS e trabalhista)." });
+
+  const nivel: NivelEncaixe = motivos.some((m) => m.tipo === "impeditivo") ? "nao" : motivos.some((m) => m.tipo === "atencao" && !/certidoes/.test(semAcento(m.texto))) ? "talvez" : "encaixa";
   const ordem = { impeditivo: 0, atencao: 1, bom: 2 };
   return { nivel, motivos: motivos.sort((a, b) => ordem[a.tipo] - ordem[b.tipo]) };
 }

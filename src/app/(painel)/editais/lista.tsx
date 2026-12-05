@@ -24,8 +24,8 @@ import { EtiquetaEncaixe, EtiquetaSituacao } from "./comum";
 export type ItemLista = EditalRadar & { encaixe: Encaixe };
 type FiltroEncaixe = NivelEncaixe | "todos";
 
-export function ListaEditais({ itens, agora }: { itens: ItemLista[]; agora: string }) {
-  const [encaixe, setEncaixe] = useState<FiltroEncaixe>("todos");
+export function ListaEditais({ itens, agora, encaixeInicial = "todos" }: { itens: ItemLista[]; agora: string; encaixeInicial?: FiltroEncaixe }) {
+  const [encaixe, setEncaixe] = useState<FiltroEncaixe>(encaixeInicial);
   const [tipo, setTipo] = useState<TipoEdital | "todos">("todos");
   const [busca, setBusca] = useState("");
   const [verDescartados, setVerDescartados] = useState(false);
@@ -108,7 +108,7 @@ export function ListaEditais({ itens, agora }: { itens: ItemLista[]; agora: stri
         <EstadoVazio
           icone={FileSearch}
           titulo={itens.length === 0 ? "Nenhum edital ainda" : "Nada com esses filtros"}
-          texto={itens.length === 0 ? "Clique em Buscar agora para trazer os editais abertos da FAPES, FINEP, CNPq e BNDES." : "Troque o filtro de encaixe ou limpe a busca."}
+          texto={itens.length === 0 ? "Clique em Buscar agora para trazer os editais abertos da FAPES, FINEP, CNPq e BNDES. As licitações do PNCP chegam na rotina diária das 6h." : "Troque o filtro de encaixe ou limpe a busca."}
         />
       ) : (
         <ul className="divide-y divide-areia">

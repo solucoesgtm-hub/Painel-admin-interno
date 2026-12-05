@@ -57,7 +57,8 @@ export async function salvarDoRadar(fonte: FonteEdital, lista: EditalEncontrado[
     ? await db.select({ chave: editais.chaveFonte }).from(editais).where(and(eq(editais.fonte, fonte), inArray(editais.chaveFonte, chaves)))
     : [];
   const conhecidas = new Set(existentes.map((e) => e.chave));
-  const novos = chaves.filter((c) => !conhecidas.has(c)).length;
+  const novasChaves = chaves.filter((c) => !conhecidas.has(c));
+  const novos = novasChaves.length;
   const agora = new Date();
 
   const valores = lista.map((e) => ({
@@ -115,11 +116,20 @@ export async function salvarDoRadar(fonte: FonteEdital, lista: EditalEncontrado[
   } else {
     await db.batch([fechar, registro]);
   }
-  return { encontrados: lista.length, novos };
+  return { encontrados: lista.length, novos, novasChaves };
 }
 
 export async function registrarFalha(fonte: FonteEdital, erro: string) {
   await db.insert(radarExecucoes).values({ fonte, ok: false, erro: erro.slice(0, 500) });
+}
+
+/** As três últimas execuções de cada fonte (para o aviso de falhas seguidas). */
+export async function execucoesRecentes(): Promise<ExecucaoRadar[]> {
+  const r = await db.execute<{ fonte: FonteEdital; ok: boolean; encontrados: number; novos: number; erro: string | null; criado_em: string }>(sql`
+    SELECT fonte, ok, encontrados, novos, erro, criado_em::text AS criado_em FROM (
+      SELECT *, row_number() OVER (PARTITION BY fonte ORDER BY criado_em DESC) AS n FROM radar_execucoes
+    ) x WHERE n <= 3`);
+  return r.rows.map((l) => ({ fonte: l.fonte, ok: l.ok, encontrados: l.encontrados, novos: l.novos, erro: l.erro, criadoEm: new Date(l.criado_em).toISOString() }));
 }
 
 /** A última execução de cada fonte. */

@@ -1,7 +1,8 @@
 "use server";
 // Editais: buscar agora (roda o radar na hora), mudar a situação de um edital e levar os prazos para a Agenda.
 import { revalidatePath } from "next/cache";
-import { executarRadar, type ResultadoRadar } from "@/lib/editais/radar";
+import { enviarAlertasDoRadar } from "@/lib/editais/alertas";
+import { executarRadar, FONTES_RAPIDAS, type ResultadoRadar } from "@/lib/editais/radar";
 import { chaveData, datasParaAgenda, esquemaPedidoAgenda } from "@/lib/regras/analise-edital";
 import { esquemaSituacaoEdital } from "@/lib/regras/radar-editais";
 import { buscarEditalRadar, criarEvento, listarExecucoesRadar, listarSocios, marcarAgendaEdital, mudarSituacaoEdital } from "@/lib/repositorio";
@@ -15,9 +16,11 @@ export async function acaoBuscarAgora(): Promise<{ ok: true; resultado: Resultad
   const ultimas = await listarExecucoesRadar();
   const recente = ultimas.some((e) => Date.now() - Date.parse(e.criadoEm) < MINUTOS_ENTRE_BUSCAS * 60_000);
   if (recente) return { ok: false, mensagem: `A busca acabou de rodar. Tente de novo em ${MINUTOS_ENTRE_BUSCAS} minutos.` };
-  const resultado = await executarRadar();
+  // O PNCP leva minutos para responder: fica só na rotina diária das 6h.
+  const resultado = await executarRadar(FONTES_RAPIDAS);
+  await enviarAlertasDoRadar(resultado, { lembretes: false }).catch(() => null);
   revalidatePath("/editais");
-  return { ok: true, resultado };
+  return { ok: true, resultado: resultado.map((r) => ({ ...r, novasChaves: [] })) };
 }
 
 export async function acaoMudarSituacao(entrada: unknown): Promise<{ ok: true } | { ok: false; mensagem: string }> {

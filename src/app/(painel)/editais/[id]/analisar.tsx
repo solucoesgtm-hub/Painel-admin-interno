@@ -31,7 +31,10 @@ export function BotaoAnalisar({
   const [link, setLink] = useState("");
   const [andamento, setAndamento] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // Se o PDF encontrado não servir (ZIP, DOCX, link quebrado), o erro abre o campo para colar outro link.
+  const [outroLink, setOutroLink] = useState(false);
   const precisaLink = comIa && !temPdf;
+  const mostrarLink = precisaLink || (comIa && outroLink);
 
   async function analisar() {
     setErro(null);
@@ -68,6 +71,7 @@ export function BotaoAnalisar({
       router.refresh();
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível analisar agora.");
+      setOutroLink(true);
     } finally {
       setAndamento(null);
     }
@@ -75,8 +79,8 @@ export function BotaoAnalisar({
 
   return (
     <div className="space-y-3">
-      {precisaLink && (
-        <Campo id="pdf-edital" rotulo="Link do PDF do edital" ajuda="A lista oficial não trouxe o PDF. Abra a página do órgão e copie o link do edital (https://…).">
+      {mostrarLink && (
+        <Campo id="pdf-edital" rotulo="Link do PDF do edital" ajuda={precisaLink ? "A lista oficial não trouxe o PDF. Abra a página do órgão e copie o link do edital (https://…)." : "Se o PDF oficial não abriu, cole o link de outro PDF do edital (opcional)."}>
           <Entrada id="pdf-edital" type="url" inputMode="url" placeholder="https://…/edital.pdf" value={link} onChange={(e) => setLink(e.target.value)} disabled={!!andamento} />
         </Campo>
       )}

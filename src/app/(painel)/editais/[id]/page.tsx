@@ -124,7 +124,7 @@ export default async function FichaEdital({ params }: { params: Promise<{ id: st
                     ? "Cronograma, critérios, documentos e requisitos lidos do PDF oficial. Confira os trechos no edital antes de se inscrever."
                     : "Lê o PDF oficial e traz cronograma e fases, critérios de avaliação com pesos, documentos exigidos, requisitos marcados contra o perfil da GTM (com página e trecho) e pontos de atenção."}
                 </p>
-                <BotaoAnalisar id={e.id} temPdf={!!e.pdfUrl || !!analise?.pdfUrl} comIa={ia.tipo === "ligada"} jaAnalisado={!!analise} />
+                <BotaoAnalisar id={e.id} temPdf={!!e.pdfUrl || !!analise?.pdfUrl || e.fonte === "pncp"} comIa={ia.tipo === "ligada"} jaAnalisado={!!analise} />
               </div>
             </div>
           </Cartao>

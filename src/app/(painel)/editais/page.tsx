@@ -11,8 +11,9 @@ import { BotaoBuscarAgora, ListaEditais } from "./lista";
 
 export const metadata: Metadata = { title: "Editais" };
 
-export default async function Editais() {
+export default async function Editais({ searchParams }: { searchParams: Promise<{ encaixe?: string }> }) {
   await exigirSocio();
+  const { encaixe: filtro } = await searchParams;
   const [editais, execucoes, empresa] = await Promise.all([listarEditaisRadar(), listarExecucoesRadar(), buscarEmpresa()]);
   const perfil = perfilDaEmpresa(empresa);
   const agora = new Date();
@@ -33,7 +34,7 @@ export default async function Editais() {
     <>
       <CabecalhoPagina
         titulo="Busca de editais"
-        descricao="O radar lê todo dia as chamadas abertas da FAPES, FINEP, CNPq e BNDES e compara cada uma com o perfil da GTM. Confira sempre o edital oficial antes de se inscrever."
+        descricao="O radar lê todo dia as chamadas de fomento da FAPES, FINEP, CNPq e BNDES e as licitações de software no PNCP, e compara cada uma com o perfil da GTM. Confira sempre o edital oficial antes de se inscrever."
         acoes={<BotaoBuscarAgora />}
       />
 
@@ -45,11 +46,11 @@ export default async function Editais() {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_320px]">
-        <ListaEditais itens={itens} agora={agora.toISOString()} />
+        <ListaEditais itens={itens} agora={agora.toISOString()} encaixeInicial={filtro === "encaixa" || filtro === "talvez" || filtro === "nao" ? filtro : "todos"} />
 
         <div className="space-y-4">
           <Cartao className="animate-surgir escala-2">
-            <CabecalhoCartao titulo="Radar" descricao="Todo dia às 6h, e quando um sócio clica em Buscar agora" />
+            <CabecalhoCartao titulo="Radar" descricao="Todo dia às 6h. Buscar agora atualiza as fontes de fomento; o PNCP só na rotina das 6h." />
             <ul className="divide-y divide-areia">
               {FONTES_EDITAIS.map((f) => {
                 const x = execucoes.find((e) => e.fonte === f);
@@ -63,7 +64,7 @@ export default async function Editais() {
                       <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-risco" />
                     )}
                     <div className="min-w-0">
-                      <p className="font-medium text-tinta">{NOME_FONTE[f]}</p>
+                      <p className="font-medium text-tinta">{NOME_FONTE[f]}{f === "pncp" && <span className="font-normal text-tinta-3"> · licitações</span>}</p>
                       <p className="text-[13px] text-tinta-3">
                         {!x
                           ? "Ainda não buscou."
@@ -94,7 +95,7 @@ export default async function Editais() {
 
           <p className="flex gap-2 px-1 text-xs text-tinta-3">
             <ShieldCheck aria-hidden className="size-4 shrink-0 text-ok" />
-            O radar só lê páginas públicas dos órgãos. Nenhuma inscrição é feita pelo painel: quem se inscreve é um sócio.
+            O radar só lê páginas públicas dos órgãos. Nenhuma inscrição ou proposta é feita pelo painel: quem participa é um sócio. Editais novos que encaixam, prazos dos marcados para inscrever (7, 3 e 1 dia antes) e falhas do radar chegam como notificação no celular.
           </p>
         </div>
       </div>

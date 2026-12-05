@@ -26,6 +26,11 @@
 - Centelha: a lista "Inscrições abertas" da página inicial fica escondida e desatualizada. O Centelha ES sai no edital da FAPES, que já é lido.
 - BNDES: a lista de desafios não traz prazo; o encaixe marca "conferir no link".
 
+## Licitações (PNCP)
+- A API de consulta do PNCP leva ~20 s por página e às vezes derruba a conexão (cada pedido tenta 3 vezes). Se a rotina das 6h passar de 300 s ou falhar com frequência, reduzir a janela de 180 dias ou ler o ES em duas rotinas.
+- Uma mesma compra às vezes aparece duas vezes no PNCP (dois números de controle com o mesmo objeto). Ficam as duas na lista.
+- O PDF do edital vem da lista de arquivos da contratação; quando o órgão publica só ZIP ou DOCX, a análise dá erro e abre o campo para colar o link de um PDF.
+
 ## Análise de editais com IA
 - Na Vercel ainda não há `ANTHROPIC_API_KEY`: o botão Analisar monta só o exemplo sem IA. A leitura real do PDF não foi testada ponta a ponta; testar com um edital da FAPES ao cadastrar a chave.
 - Conferir, ao ligar a chave, se a API aceita o formato do plano do diagnóstico: `esquemaPlano` usa `z.number().int()`, que gera "minimum" no JSON Schema (a análise de edital já evita isso).

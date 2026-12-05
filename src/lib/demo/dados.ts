@@ -159,6 +159,7 @@ export const EDITAIS_DEMO: EditalRadar[] = [
   ed("demo-ed-4", 25, { fonte: "finep", chaveFonte: "demo-4", orgao: "FINEP", titulo: "Pesquisa clínica para hospitais universitários (exemplo)", resumo: "Apoio a ICTs para ensaios clínicos.", link: "https://exemplo.test/finep", pdfUrl: null, tipo: "subvencao", publico: ["ict"], uf: "BR", tema: "Saúde e Ciências da Vida", valor: null, valorRotulo: null }),
   ed("demo-ed-5", 12, { fonte: "bndes", chaveFonte: "cpsi-9/2026", orgao: "BNDES", titulo: "CPSI Nº 009/2026 – Desafio de atendimento com IA (exemplo)", resumo: "Contratação de teste de solução inovadora de inteligência artificial para atendimento digital, com investimento total de até R$ 300 mil.", link: "https://exemplo.test/bndes", pdfUrl: null, tipo: "contratacao", publico: ["startup", "empresa"], uf: "BR", tema: "Contratação de solução inovadora (CPSI)", valor: 300_000, valorRotulo: "orçamento total da chamada" }),
   ed("demo-ed-6", 30, { fonte: "cnpq", chaveFonte: "99/2026", orgao: "CNPq", titulo: "Chamada CNPq Nº 99/2026 - Bolsas de pesquisa (exemplo)", resumo: "Bolsas para pesquisadores com doutorado vinculados a universidades.", link: "https://exemplo.test/cnpq", pdfUrl: "https://exemplo.test/cnpq/chamada-99.pdf", tipo: "subvencao", publico: ["pesquisador", "ict"], uf: "BR", tema: "Pesquisa e inovação", valor: null, valorRotulo: null }),
+  ed("demo-ed-7", 12, { fonte: "pncp", chaveFonte: "00000000000191-1-000099/2026", orgao: "Prefeitura Exemplo", titulo: "Desenvolvimento de sistema web de agendamento para a Secretaria de Saúde (exemplo)", resumo: "Contratação de empresa para desenvolvimento de sistema web de agendamento de consultas, com implantação e treinamento. Exclusiva para ME/EPP.\n\nÓrgão: Prefeitura Exemplo (Cidade Exemplo/ES).", link: "https://exemplo.test/pncp", pdfUrl: null, tipo: "licitacao", publico: [], uf: "ES", tema: "Pregão - Eletrônico", valor: 72000, valorRotulo: "valor estimado da contratação" }),
 ];
 
 export const EXECUCOES_DEMO: ExecucaoRadar[] = [
@@ -166,6 +167,7 @@ export const EXECUCOES_DEMO: ExecucaoRadar[] = [
   { fonte: "finep", ok: true, encontrados: 2, novos: 1, erro: null, criadoEm: ts(0, "06:00") },
   { fonte: "cnpq", ok: true, encontrados: 1, novos: 0, erro: null, criadoEm: ts(0, "06:00") },
   { fonte: "bndes", ok: true, encontrados: 1, novos: 1, erro: null, criadoEm: ts(0, "06:00") },
+  { fonte: "pncp", ok: true, encontrados: 1, novos: 1, erro: null, criadoEm: ts(0, "06:00") },
 ];
 
 export const PERFIL_GTM = {

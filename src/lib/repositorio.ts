@@ -732,6 +732,16 @@ export async function notificarMensagem(autor: { id: string; nome: string }, tex
   if (expirados.length && !modoDemo) await (await consultasChat()).removerInscricoes(expirados);
 }
 
+/** Avisa todos os sócios, em todos os aparelhos que ativaram. Devolve quantos aparelhos receberam. */
+export async function notificarSocios(aviso: { titulo: string; texto: string; url: string }): Promise<number> {
+  const { enviarAvisos, pushConfigurado } = await import("./push");
+  if (!pushConfigurado()) return 0;
+  const lista = modoDemo ? (memoria().inscricoes ?? []) : await (await consultasChat()).todasInscricoes();
+  const expirados = await enviarAvisos(lista, aviso);
+  if (expirados.length && !modoDemo) await (await consultasChat()).removerInscricoes(expirados);
+  return lista.length - expirados.length;
+}
+
 /** Notificação de teste só para os aparelhos do próprio sócio. Devolve quantos aparelhos receberam. */
 export async function testarPush(socio: { id: string }): Promise<number> {
   const { enviarAvisos, pushConfigurado } = await import("./push");
@@ -1330,9 +1340,15 @@ export async function salvarRadar(fonte: FonteEdital, lista: EditalEncontrado[])
     const execucoes = (memoria().execucoesRadar ??= structuredClone(EXECUCOES_DEMO)).filter((x) => x.fonte !== fonte);
     execucoes.push({ fonte, ok: true, encontrados: lista.length, novos: 0, erro: null, criadoEm: new Date().toISOString() });
     memoria().execucoesRadar = execucoes;
-    return { encontrados: lista.length, novos: 0 };
+    return { encontrados: lista.length, novos: 0, novasChaves: [] as string[] };
   }
   return (await consultasEditais()).salvarDoRadar(fonte, lista);
+}
+
+/** Execuções recentes de cada fonte (até três), para o aviso de falhas seguidas. */
+export async function listarExecucoesRecentesRadar(): Promise<ExecucaoRadar[]> {
+  if (modoDemo) return listarExecucoesRadar();
+  return (await consultasEditais()).execucoesRecentes();
 }
 
 export async function registrarFalhaRadar(fonte: FonteEdital, erro: string) {

@@ -47,7 +47,20 @@ de funcionalidade. Não copiamos código, dados nem textos dele: buscamos direto
    só https) vai como documento para a IA; a análise fica na coluna `editais.analise`. Requisitos sem página e
    trecho viram "Verificar". Sem `ANTHROPIC_API_KEY`, o botão monta um exemplo a partir da lista oficial, sem custo.
    "Pôr na Agenda" cria um evento às 9h para o prazo e as etapas do cronograma (Google Agenda, quando ligado).
-4. Depois: alertas por notificação, licitações (PNCP).
+4. Alertas e licitações. Feito:
+   - **PNCP** (`fontes/pncp.ts`, tipo "Licitação"): todas as contratações do ES com propostas abertas
+     (API de consulta, 4 páginas por vez) mais a busca nacional com termos estreitos (desenvolvimento de
+     software, inteligência artificial, chatbot, automação de atendimento). Entram pregões, dispensas,
+     concorrências e credenciamentos; o filtro de tema descarta o que só cita "sistema" (energia,
+     impressão, seguro, equipamento). O PNCP leva 1 a 2 minutos: roda só na rotina das 6h (a rota tem
+     até 300 s); "Buscar agora" atualiza só as fontes de fomento.
+   - **Encaixe de licitação**: órgão do ES, pregão ou dispensa, exclusiva ME/EPP ou até R$ 80 mil contam a
+     favor; outro estado, concorrência, valor acima de R$ 1,5 milhão e compra de licença ou equipamento
+     (revenda) pedem atenção; inexigibilidade não encaixa. Certidões em dia aparecem sempre como lembrete.
+   - **Análise**: sem PDF na lista, a rota pega o edital na lista de arquivos da contratação no PNCP.
+   - **Alertas por notificação** (`regras/alertas-editais.ts`, para todos os sócios com notificação ativa):
+     edital novo que encaixa (depois de cada busca), prazo dos marcados "Vamos inscrever" a 7, 3 e 1 dia
+     (rotina das 6h) e fonte que falhou duas buscas seguidas (avisa uma vez).
 
 ## Riscos
 - Sites dos órgãos mudam de formato: cada leitor tem teste com página salva e o radar registra falhas

@@ -105,6 +105,11 @@ export async function inscricoesDosOutros(exceto: string) {
     .where(ne(pushInscricoes.socioId, exceto));
 }
 
+/** Inscrições de todos os sócios (avisos do radar de editais). */
+export async function todasInscricoes() {
+  return db.select({ endpoint: pushInscricoes.endpoint, p256dh: pushInscricoes.p256dh, auth: pushInscricoes.auth }).from(pushInscricoes);
+}
+
 export async function inscricoesDe(socioId: string) {
   return db
     .select({ endpoint: pushInscricoes.endpoint, p256dh: pushInscricoes.p256dh, auth: pushInscricoes.auth })

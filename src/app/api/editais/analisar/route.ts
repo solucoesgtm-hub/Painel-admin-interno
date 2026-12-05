@@ -3,6 +3,7 @@
 // e grava o resultado no edital. Sem a chave da IA, grava um exemplo montado da lista oficial, sem custo.
 // Resposta em streaming: um JSON por linha (EventoAnalise), para a tela mostrar o andamento.
 import { revalidatePath } from "next/cache";
+import { pdfDoPncp } from "@/lib/editais/fontes/pncp";
 import { baixarPdf } from "@/lib/editais/pdf";
 import { gerarEstruturado, iaConfigurada } from "@/lib/ia/claude";
 import { liberarIa } from "@/lib/ia/estado";
@@ -28,10 +29,12 @@ export async function POST(req: Request) {
 
   const edital = await buscarEditalRadar(pedido.data.id);
   if (!edital) return erro("Edital não encontrado.", 404);
-  const pdfUrl = pedido.data.pdfUrl?.trim() || edital.pdfUrl;
+  let pdfUrl = pedido.data.pdfUrl?.trim() || edital.pdfUrl;
 
   const comIa = iaConfigurada();
   if (comIa) {
+    // Licitação do PNCP: o PDF do edital está na lista de arquivos da contratação.
+    if (!pdfUrl && edital.fonte === "pncp") pdfUrl = await pdfDoPncp(edital.link).catch(() => null);
     if (!pdfUrl) return erro("A lista oficial não trouxe o PDF. Cole o link do PDF do edital para analisar.", 400);
     const bloqueio = await liberarIa("edital");
     if (bloqueio) return erro(bloqueio, 429);

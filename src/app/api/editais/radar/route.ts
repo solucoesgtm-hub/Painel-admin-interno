@@ -1,13 +1,15 @@
-// Rotina diária do radar de editais (Vercel Cron, ver vercel.json).
+// Rotina diária do radar de editais (Vercel Cron, ver vercel.json): busca em todas as fontes e manda os alertas.
 // A Vercel chama com "Authorization: Bearer <CRON_SECRET>"; sem o segredo certo, responde 401.
 // Variável na Vercel: CRON_SECRET (texto aleatório com 32 caracteres ou mais).
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { enviarAlertasDoRadar } from "@/lib/editais/alertas";
 import { executarRadar } from "@/lib/editais/radar";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// O PNCP responde devagar (~20 s por página): a rotina precisa de alguns minutos.
+export const maxDuration = 300;
 
 function autorizado(req: NextRequest): boolean {
   const segredo = process.env.CRON_SECRET;
@@ -22,5 +24,7 @@ function autorizado(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   const resultado = await executarRadar();
-  return NextResponse.json({ ok: resultado.every((r) => r.ok), resultado });
+  // Uma vez por dia: editais novos, lembretes de prazo e fontes com falha viram notificação.
+  const alertas = await enviarAlertasDoRadar(resultado, { lembretes: true }).catch((e) => ({ erro: e instanceof Error ? e.message : "falha nos alertas" }));
+  return NextResponse.json({ ok: resultado.every((r) => r.ok), resultado: resultado.map(({ novasChaves: _, ...r }) => r), alertas });
 }
