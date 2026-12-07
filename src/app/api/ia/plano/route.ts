@@ -1,13 +1,13 @@
 // Gera o relatório do lead e o plano de implementação do protótipo (sem código: a implementação vem depois).
-// Duas chamadas em paralelo (relatório e plano), com o mesmo texto de sistema, para caber no tempo da rota.
+// Três chamadas em paralelo (relatório e as duas partes do plano), com o mesmo texto de sistema, para caber no tempo da rota.
 // Resposta em streaming: um JSON por linha (EventoGeracao), para a tela mostrar o andamento.
 import { revalidatePath } from "next/cache";
 import { gerarEstruturado, iaConfigurada } from "@/lib/ia/claude";
 import { liberarIa } from "@/lib/ia/estado";
 import { exemploRelatorioPlano } from "@/lib/ia/exemplo";
 import { filtrarObservacoes } from "@/lib/regras/observacoes";
-import { mensagemDoLead, PEDIDO_PLANO, PEDIDO_RELATORIO, SISTEMA } from "@/lib/ia/prompts/relatorio-plano";
-import { esquemaPedidoPlano, esquemaPlano, esquemaRelatorio, type EventoGeracao } from "@/lib/regras/ia";
+import { mensagemDoLead, PEDIDO_PLANO_PRODUTO, PEDIDO_PLANO_TECNICO, PEDIDO_RELATORIO, SISTEMA } from "@/lib/ia/prompts/relatorio-plano";
+import { esquemaPedidoPlano, esquemaPlanoProduto, esquemaPlanoTecnico, esquemaRelatorio, type EventoGeracao } from "@/lib/regras/ia";
 import { buscarDiagnosticoParaIa, buscarLead, registrarGeracaoIa } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 
@@ -44,13 +44,13 @@ export async function POST(req: Request) {
     async start(controle) {
       const enviar = (e: EventoGeracao) => controle.enqueue(codificador.encode(JSON.stringify(e) + "\n"));
       let ultimoAviso = 0;
-      const escritos = [0, 0];
-      const aoProgresso = (i: 0 | 1) => (fase: "pensando" | "escrevendo", caracteres: number) => {
+      const escritos = [0, 0, 0];
+      const aoProgresso = (i: 0 | 1 | 2) => (fase: "pensando" | "escrevendo", caracteres: number) => {
         escritos[i] = caracteres;
         const agora = Date.now();
         if (agora - ultimoAviso < 400) return;
         ultimoAviso = agora;
-        const total = escritos[0]! + escritos[1]!;
+        const total = escritos.reduce((a, b) => a + b, 0);
         enviar({ tipo: "progresso", fase: total > 0 ? "escrevendo" : fase, caracteres: total });
       };
       try {
@@ -80,12 +80,15 @@ export async function POST(req: Request) {
             )
           : await (async () => {
               const dados = mensagemDoLead(lead, diag!);
-              const [rel, pla] = await Promise.all([
+              const [rel, pro, tec] = await Promise.all([
                 gerarEstruturado({ finalidade: "diagnostico", sistema: SISTEMA, mensagens: [dados, PEDIDO_RELATORIO], esquema: esquemaRelatorio, aoProgresso: aoProgresso(0) }),
-                gerarEstruturado({ finalidade: "diagnostico", sistema: SISTEMA, mensagens: [dados, PEDIDO_PLANO], esquema: esquemaPlano, aoProgresso: aoProgresso(1) }),
+                gerarEstruturado({ finalidade: "diagnostico", sistema: SISTEMA, mensagens: [dados, PEDIDO_PLANO_PRODUTO], esquema: esquemaPlanoProduto, aoProgresso: aoProgresso(1) }),
+                gerarEstruturado({ finalidade: "diagnostico", sistema: SISTEMA, mensagens: [dados, PEDIDO_PLANO_TECNICO], esquema: esquemaPlanoTecnico, aoProgresso: aoProgresso(2) }),
               ]);
-              const conteudo = rel.dados && pla.dados ? comObs({ ...rel.dados, ...pla.dados }) : null;
-              const falha = rel.erro ?? pla.erro;
+              const conteudo = rel.dados && pro.dados && tec.dados ? comObs({ ...rel.dados, plano: { ...pro.dados.plano, ...tec.dados.plano } }) : null;
+              const falha = rel.erro ?? pro.erro ?? tec.erro;
+              const partes = [rel, pro, tec];
+              const somaTokens = (c: keyof typeof rel.tokens) => partes.reduce((s, p) => s + p.tokens[c], 0);
               // Grava mesmo quando falha: as chamadas custam e entram no teto do mês.
               const s = await registrarGeracaoIa(
                 {
@@ -95,13 +98,8 @@ export async function POST(req: Request) {
                   conteudo,
                   erro: falha,
                   modelo: rel.modelo,
-                  tokens: {
-                    entrada: rel.tokens.entrada + pla.tokens.entrada,
-                    saida: rel.tokens.saida + pla.tokens.saida,
-                    cacheLeitura: rel.tokens.cacheLeitura + pla.tokens.cacheLeitura,
-                    cacheEscrita: rel.tokens.cacheEscrita + pla.tokens.cacheEscrita,
-                  },
-                  custoBRL: Math.round((rel.custoBRL + pla.custoBRL) * 100) / 100,
+                  tokens: { entrada: somaTokens("entrada"), saida: somaTokens("saida"), cacheLeitura: somaTokens("cacheLeitura"), cacheEscrita: somaTokens("cacheEscrita") },
+                  custoBRL: Math.round(partes.reduce((s, p) => s + p.custoBRL, 0) * 100) / 100,
                 },
                 socio,
               );

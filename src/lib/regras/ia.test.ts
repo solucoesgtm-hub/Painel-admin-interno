@@ -7,6 +7,8 @@ import {
   esquemaPedidoPlano,
   esquemaPlano,
   esquemaPlanoIA,
+  esquemaPlanoProduto,
+  esquemaPlanoTecnico,
   esquemaRelatorio,
   inicioDoMes,
   nomeArquivo,
@@ -26,6 +28,15 @@ describe("IA: relatório e plano", () => {
     expect(esquemaPlanoIA.safeParse(base).success).toBe(true);
     expect(esquemaRelatorio.safeParse({ relatorio: base.relatorio }).success).toBe(true);
     expect(esquemaPlano.safeParse({ plano: base.plano }).success).toBe(true);
+  });
+
+  it("as duas partes do plano, juntas, formam o plano completo sem sobra nem falta", () => {
+    const pro = esquemaPlanoProduto.parse({ plano: base.plano });
+    const tec = esquemaPlanoTecnico.parse({ plano: base.plano });
+    const chaves = (o: object) => Object.keys(o).sort();
+    expect(chaves({ ...pro.plano, ...tec.plano })).toEqual(chaves(esquemaPlano.shape.plano.shape));
+    expect(Object.keys(pro.plano).some((k) => k in tec.plano)).toBe(false);
+    expect(esquemaPlano.safeParse({ plano: { ...pro.plano, ...tec.plano } }).success).toBe(true);
   });
 
   it("recusa resposta incompleta ou com nível de risco fora da lista", () => {

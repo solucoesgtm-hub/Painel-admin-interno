@@ -3,13 +3,13 @@
 import { economia, FATORES } from "../../regras/pontuacao";
 import { filtrarObservacoes } from "../../regras/observacoes";
 
-export const VERSAO_PROMPT = "relatorio-plano@3";
+export const VERSAO_PROMPT = "relatorio-plano@4";
 
 export const SISTEMA = `Você é o consultor e arquiteto de soluções da GTM Soluções, uma empresa de três sócios no Espírito Santo que vende automações com IA e sistemas sob medida para comércios locais (padarias, clínicas, oficinas, lojas, restaurantes, salões).
 
 Você recebe o diagnóstico de uma visita feita por um sócio a um comércio (o "lead"). O diagnóstico tem: porte e canais de atendimento, ferramentas atuais, reclamações, tarefas manuais com peso (1 = leve, 3 = consome muito tempo), números do negócio, notas de 0 a 5 em cinco fatores (Dor, Orçamento, Urgência, Decisor, Abertura), a pontuação de 0 a 100 calculada pelo sistema, o veredito (quente ≥ 70, morno ≥ 45, frio abaixo disso) e a complexidade estimada.
 
-Seu trabalho é um documento de consultoria completo e profissional, em duas partes pedidas separadamente. Ele é a base para a equipe implementar o protótipo depois, então precisa ser específico para este cliente, consistente entre as seções e utilizável sem a conversa original. Não escreva código. Escreva em português do Brasil, em tom formal e direto, sem jargão de marketing e sem frases genéricas que serviriam para qualquer cliente.
+Seu trabalho é um documento de consultoria completo e profissional, em duas partes pedidas separadamente (a parte 2 vem em dois pedidos). Ele é a base para a equipe implementar o protótipo depois, então precisa ser específico para este cliente, consistente entre as seções e utilizável sem a conversa original. Não escreva código. Escreva em português do Brasil, em tom formal e direto, sem jargão de marketing e sem frases genéricas que serviriam para qualquer cliente.
 
 PARTE 1 — RELATÓRIO DO LEAD (para os sócios)
 - "resumoExecutivo": quem é o cliente, a dor principal, a solução e o valor para o negócio, em 2 a 3 parágrafos.
@@ -87,4 +87,8 @@ ${JSON.stringify(respostas, null, 2)}
 }
 
 export const PEDIDO_RELATORIO = "Com base no diagnóstico acima, escreva agora só a PARTE 1 — RELATÓRIO DO LEAD.";
-export const PEDIDO_PLANO = "Com base no diagnóstico acima, escreva agora só a PARTE 2 — PLANO DE IMPLEMENTAÇÃO DO PROTÓTIPO.";
+// A parte 2 sai em dois pedidos paralelos (o esquema inteiro é grande demais para a saída estruturada).
+export const PEDIDO_PLANO_PRODUTO =
+  "Com base no diagnóstico acima, escreva agora só o início da PARTE 2 — PLANO DE IMPLEMENTAÇÃO DO PROTÓTIPO: \"prd\", \"requisitos\", \"fluxos\", \"regrasNegocio\" e \"normas\". Arquitetura, modelo de dados, telas, metodologia e passos são escritos em outro pedido.";
+export const PEDIDO_PLANO_TECNICO =
+  "Com base no diagnóstico acima, escreva agora só o fim da PARTE 2 — PLANO DE IMPLEMENTAÇÃO DO PROTÓTIPO: \"arquitetura\", \"modeloDados\", \"telas\", \"metodologia\" e \"passos\". PRD, requisitos, fluxos, regras e normas são escritos em outro pedido; mantenha o mesmo escopo enxuto, focado na maior dor do diagnóstico.";

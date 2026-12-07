@@ -6,7 +6,7 @@ import { esquemaObservacoesVisita } from "./observacoes";
 /* ---------------- Formato da resposta (saída estruturada, validada por Zod) ---------------- */
 // Sem min/max nos campos: a saída estruturada da API aceita só um subconjunto de JSON Schema.
 // Não há geração de código: o documento é a base para a implementação, feita depois pela equipe.
-// São duas chamadas em paralelo (relatório e plano), para cada uma caber com folga no tempo da Vercel.
+// São três chamadas em paralelo (relatório e as duas partes do plano), para caber no tempo da Vercel.
 const nivel = z.enum(["baixa", "media", "alta"]);
 
 export const esquemaRelatorio = z.object({
@@ -31,42 +31,51 @@ export const esquemaRelatorio = z.object({
   }),
 });
 
-export const esquemaPlano = z.object({
-  plano: z.object({
-    prd: z.object({
-      problema: z.string(),
-      objetivo: z.string(),
-      publico: z.string(),
-      escopo: z.array(z.string()),
-      foraDoEscopo: z.array(z.string()),
-      metricasSucesso: z.array(z.string()),
-    }),
-    requisitos: z.object({
-      funcionais: z.array(z.object({ codigo: z.string(), descricao: z.string(), prioridade: z.enum(["essencial", "desejavel"]) })),
-      naoFuncionais: z.array(z.string()),
-    }),
-    fluxos: z.array(
-      z.object({ nome: z.string(), ator: z.string(), gatilho: z.string(), passos: z.array(z.string()), resultado: z.string() }),
-    ),
-    regrasNegocio: z.array(z.object({ codigo: z.string(), regra: z.string(), motivo: z.string() })),
-    normas: z.array(z.object({ norma: z.string(), aplicacao: z.string() })),
-    arquitetura: z.object({
-      visaoGeral: z.string(),
-      stack: z.array(z.object({ camada: z.string(), tecnologia: z.string(), motivo: z.string() })),
-      integracoes: z.array(z.string()),
-    }),
-    modeloDados: z.array(z.object({ entidade: z.string(), campos: z.array(z.string()), observacao: z.string() })),
-    telas: z.array(z.object({ nome: z.string(), objetivo: z.string(), elementos: z.array(z.string()) })),
-    metodologia: z.object({
-      abordagem: z.string(),
-      fases: z.array(z.object({ nome: z.string(), objetivo: z.string(), entregaveis: z.array(z.string()), duracaoDias: z.number() })),
-      criteriosAceite: z.array(z.string()),
-    }),
-    passos: z.array(
-      z.object({ ordem: z.number(), titulo: z.string(), descricao: z.string(), estimativaHoras: z.number() }),
-    ),
+// O plano sai em duas chamadas: com tudo num esquema só, a API recusa a gramática ("compiled grammar is too large").
+const planoProduto = {
+  prd: z.object({
+    problema: z.string(),
+    objetivo: z.string(),
+    publico: z.string(),
+    escopo: z.array(z.string()),
+    foraDoEscopo: z.array(z.string()),
+    metricasSucesso: z.array(z.string()),
   }),
-});
+  requisitos: z.object({
+    funcionais: z.array(z.object({ codigo: z.string(), descricao: z.string(), prioridade: z.enum(["essencial", "desejavel"]) })),
+    naoFuncionais: z.array(z.string()),
+  }),
+  fluxos: z.array(
+    z.object({ nome: z.string(), ator: z.string(), gatilho: z.string(), passos: z.array(z.string()), resultado: z.string() }),
+  ),
+  regrasNegocio: z.array(z.object({ codigo: z.string(), regra: z.string(), motivo: z.string() })),
+  normas: z.array(z.object({ norma: z.string(), aplicacao: z.string() })),
+};
+
+const planoTecnico = {
+  arquitetura: z.object({
+    visaoGeral: z.string(),
+    stack: z.array(z.object({ camada: z.string(), tecnologia: z.string(), motivo: z.string() })),
+    integracoes: z.array(z.string()),
+  }),
+  modeloDados: z.array(z.object({ entidade: z.string(), campos: z.array(z.string()), observacao: z.string() })),
+  telas: z.array(z.object({ nome: z.string(), objetivo: z.string(), elementos: z.array(z.string()) })),
+  metodologia: z.object({
+    abordagem: z.string(),
+    fases: z.array(z.object({ nome: z.string(), objetivo: z.string(), entregaveis: z.array(z.string()), duracaoDias: z.number() })),
+    criteriosAceite: z.array(z.string()),
+  }),
+  passos: z.array(
+    z.object({ ordem: z.number(), titulo: z.string(), descricao: z.string(), estimativaHoras: z.number() }),
+  ),
+};
+
+/** Plano, parte de produto: PRD, requisitos, fluxos, regras de negócio e normas. */
+export const esquemaPlanoProduto = z.object({ plano: z.object(planoProduto) });
+/** Plano, parte técnica: arquitetura, modelo de dados, telas, metodologia e passos. */
+export const esquemaPlanoTecnico = z.object({ plano: z.object(planoTecnico) });
+/** Plano completo (as duas partes juntas), como fica gravado. */
+export const esquemaPlano = z.object({ plano: z.object({ ...planoProduto, ...planoTecnico }) });
 
 /** O que fica gravado: relatório + plano. Campos a mais (ex.: código de versões antigas) são descartados. */
 export const esquemaPlanoIA = esquemaRelatorio.extend(esquemaPlano.shape).extend({
