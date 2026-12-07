@@ -31,7 +31,9 @@ export async function executarRadar(fontes: readonly FonteEdital[] = FONTES_EDIT
         const r = await salvarRadar(fonte, lista);
         return { fonte, ok: true, ...r };
       } catch (e) {
-        const erro = e instanceof Error ? e.message : "Erro desconhecido.";
+        // "fetch failed" sozinho não diz nada: junta a causa (ex.: ECONNRESET, certificado, tempo esgotado).
+        const causa = e instanceof Error && e.cause instanceof Error ? ((e.cause as Error & { code?: string }).code ?? e.cause.message) : null;
+        const erro = (e instanceof Error ? e.message : "Erro desconhecido.") + (causa ? ` (${causa})` : "");
         await registrarFalhaRadar(fonte, erro).catch(() => {});
         return { fonte, ok: false, encontrados: 0, novos: 0, novasChaves: [], erro };
       }
