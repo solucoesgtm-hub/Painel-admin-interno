@@ -1,5 +1,5 @@
 "use client";
-// Ativar/desativar as notificações do chat neste aparelho (Web Push).
+// Ativar/desativar as notificações deste aparelho (Web Push): chat, relatórios da Muse, editais e certidões.
 import { Bell, BellOff, BellRing, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { acaoAtivarNotificacoes, acaoDesativarNotificacoes, acaoTestarNotificacao } from "@/app/(painel)/chat/acoes";
@@ -128,10 +128,10 @@ export function LinhaNotificacoes({ chavePublica, className }: { chavePublica: s
     return (
       <button type="button" className={linha} disabled={ocupado} onClick={async () => {
         const erro = await ativar();
-        avisar(erro ? { tom: "risco", texto: erro } : { tom: "ok", texto: "Notificações do chat ativadas neste aparelho" });
+        avisar(erro ? { tom: "risco", texto: erro } : { tom: "ok", texto: "Notificações ativadas neste aparelho" });
       }}>
         {ocupado ? <Loader2 aria-hidden className="size-[18px] shrink-0 animate-spin" /> : <Bell aria-hidden className="size-[18px] shrink-0 text-tinta-3" />}
-        <span className="flex-1 text-left">Ativar notificações do chat</span>
+        <span className="flex-1 text-left">Ativar notificações</span>
       </button>
     );
   }
@@ -164,12 +164,12 @@ export function ConviteNotificacoes({ chavePublica }: { chavePublica: string | n
     <div className="flex flex-wrap items-center gap-3 border-b border-areia bg-azul-suave px-4 py-2.5 text-sm sm:px-6">
       <Bell aria-hidden className="size-4 shrink-0 text-azul-escuro" />
       <p className="min-w-0 flex-1 text-tinta-2">
-        {estado === "inativo" ? "Receba um aviso no celular ou no computador quando chegar mensagem." : DICAS[estado]}
+        {estado === "inativo" ? "Receba um aviso no celular ou no computador quando chegar mensagem, relatório da Muse ou edital novo." : DICAS[estado]}
       </p>
       {estado === "inativo" && (
         <button type="button" disabled={ocupado} onClick={async () => {
           const erro = await ativar();
-          avisar(erro ? { tom: "risco", texto: erro } : { tom: "ok", texto: "Notificações do chat ativadas neste aparelho" });
+          avisar(erro ? { tom: "risco", texto: erro } : { tom: "ok", texto: "Notificações ativadas neste aparelho" });
         }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-azul px-3.5 text-[13px] font-semibold text-white hover:bg-[#3461c9] pointer-coarse:min-h-11">
           {ocupado && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
           Ativar
