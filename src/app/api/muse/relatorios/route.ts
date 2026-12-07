@@ -1,5 +1,5 @@
 // app/api/muse/relatorios/route.ts
-// Recebe os relatórios que a Muse envia às 9h e às 16h.
+// Recebe os relatórios que a Muse envia às 9h e às 16h e avisa os sócios por notificação no app.
 // A Muse só consegue CRIAR relatórios por esta rota: não lê nem apaga outros dados.
 //
 // Variáveis na Vercel: MUSE_API_TOKEN e DATABASE_URL (as mesmas da rota de posts).
@@ -20,8 +20,10 @@
 // sem duplicar.
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { avisoRelatorioMuse, type TipoMuse, type TurnoMuse } from "@/lib/regras/muse";
+import { notificarSocios } from "@/lib/repositorio";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -164,6 +166,9 @@ export async function POST(req: NextRequest) {
       [DIAS_GUARDADOS],
     );
     const linha = (rows as Record<string, unknown>[])[0];
+    // Avisa os sócios pelo app (Web Push) depois de responder: a Muse não espera o envio.
+    const aviso = avisoRelatorioMuse({ tipo: body.tipo as TipoMuse, turno: body.turno as TurnoMuse, resumo, itens });
+    after(() => notificarSocios(aviso).catch((e) => console.warn("[muse] aviso não enviado:", e instanceof Error ? e.message : e)));
     return NextResponse.json(
       {
         id: String(linha.id),

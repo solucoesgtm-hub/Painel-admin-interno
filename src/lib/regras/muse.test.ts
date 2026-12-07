@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoRelatorioMuse,
   chaveSugestao,
   contarPrioridades,
   itensUrgentes,
@@ -144,5 +145,32 @@ describe("muse — painel visual", () => {
       { ...base, tipo: "email", itens: [it("media"), it("alta", "orçamento")] },
     ]);
     expect(u.map((x) => `${x.tipo}:${x.item.titulo}`)).toEqual(["email:orçamento", "anuncios:campanha"]);
+  });
+});
+
+describe("muse — notificação do relatório", () => {
+  it("e-mail com itens urgentes: destaca a contagem e abre a tela de E-mail", () => {
+    const a = avisoRelatorioMuse({ tipo: "email", turno: "manha", resumo: "3 e-mails de clientes.", itens: [item("a", "alta"), item("b", "alta"), item("c", "baixa")] });
+    expect(a).toEqual({ titulo: "Muse · E-mail (manhã)", texto: "2 itens urgentes. 3 e-mails de clientes.", url: "/email", tag: "muse-email" });
+  });
+
+  it("sugestões: conta as sugestões de post e abre Posts", () => {
+    const a = avisoRelatorioMuse({ tipo: "sugestoes", turno: "tarde", resumo: "Ideias da semana.", itens: [item("a", null)] });
+    expect(a.titulo).toBe("Muse · Sugestões (tarde)");
+    expect(a.texto).toBe("1 sugestão de post para aprovar. Ideias da semana.");
+    expect(a.url).toBe("/posts");
+  });
+
+  it("sem urgência: só o resumo, abre a seção do tipo na tela da Muse", () => {
+    const a = avisoRelatorioMuse({ tipo: "redes", turno: "manha", resumo: "Alcance  estável\n no dia.", itens: [] });
+    expect(a.texto).toBe("Alcance estável no dia.");
+    expect(a.url).toBe("/muse#redes");
+    expect(a.tag).toBe("muse-redes");
+  });
+
+  it("resumo longo é cortado em 180 caracteres", () => {
+    const a = avisoRelatorioMuse({ tipo: "anuncios", turno: "tarde", resumo: "x".repeat(400), itens: [] });
+    expect(a.texto).toHaveLength(180);
+    expect(a.texto.endsWith("…")).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-// Service worker do GTM Hub: recebe as notificações (Web Push) e abre o chat ao tocar.
+// Service worker do GTM Hub: recebe as notificações (Web Push) e abre a tela do aviso ao tocar.
 // Não guarda páginas em cache: o painel sempre busca dados atualizados no servidor.
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -15,16 +15,19 @@ self.addEventListener("push", (evento) => {
       // Número no ícone do app instalado (onde o sistema permite).
       if (dados.naoLidas > 0 && "setAppBadge" in navigator) navigator.setAppBadge(dados.naoLidas).catch(() => {});
 
-      // Quem já está com o chat aberto e em foco não precisa do aviso.
+      // Quem já está com o chat aberto e em foco não precisa do aviso de mensagem.
+      // Os outros avisos (Muse, editais, certidões) aparecem sempre.
+      const ehChat = new URL(dados.url, self.location.origin).pathname.startsWith("/chat");
       const janelas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const vendoChat = janelas.some((j) => j.focused && j.visibilityState === "visible" && new URL(j.url).pathname.startsWith("/chat"));
-      if (vendoChat) return;
+      if (ehChat && vendoChat) return;
 
       await self.registration.showNotification(dados.titulo, {
         body: dados.texto,
         icon: "/icone-192.png",
         badge: "/icone-192.png",
-        tag: "chat-gtm",
+        // Cada assunto tem a própria etiqueta: um aviso novo só substitui outro do mesmo assunto.
+        tag: dados.tag || (ehChat ? "chat-gtm" : `gtm-${Date.now()}`),
         renotify: true,
         timestamp: Date.now(),
         data: { url: dados.url },

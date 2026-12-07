@@ -7,7 +7,8 @@ import "server-only";
 import webpush from "web-push";
 
 export type Inscricao = { endpoint: string; p256dh: string; auth: string };
-export type Aviso = { titulo: string; texto: string; url: string; naoLidas?: number };
+/** `tag`: avisos com a mesma etiqueta se substituem no aparelho (padrão: a do chat). */
+export type Aviso = { titulo: string; texto: string; url: string; naoLidas?: number; tag?: string };
 
 let configurado: boolean | null = null;
 

@@ -289,3 +289,43 @@ export function contarPrioridades(itens: Pick<ItemMuse, "prioridade">[]) {
 export function itensUrgentes(relatorios: RelatorioMuse[]): { tipo: TipoMuse; item: ItemMuse }[] {
   return ordenarRelatorios(relatorios).flatMap((r) => r.itens.filter((i) => i.prioridade === "alta").map((item) => ({ tipo: r.tipo, item })));
 }
+
+/* ---------------- Notificação quando um relatório chega ---------------- */
+
+/** Tela que abre ao tocar na notificação de cada tipo de relatório. */
+export const TELA_DO_TIPO: Record<TipoMuse, string> = {
+  email: "/email",
+  postagens: "/muse#postagens",
+  redes: "/muse#redes",
+  anuncios: "/muse#anuncios",
+  sugestoes: "/posts",
+};
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * Aviso enviado aos sócios quando a Muse manda um relatório. A etiqueta (tag) é uma por tipo:
+ * se a Muse reenviar o mesmo relatório, a notificação nova substitui a anterior no aparelho.
+ */
+export function avisoRelatorioMuse(r: { tipo: TipoMuse; turno: TurnoMuse; resumo: string; itens: Pick<ItemMuse, "prioridade">[] }): {
+  titulo: string;
+  texto: string;
+  url: string;
+  tag: string;
+} {
+  const urgentes = r.itens.filter((i) => i.prioridade === "alta").length;
+  const destaque =
+    r.tipo === "sugestoes" && r.itens.length
+      ? `${plural(r.itens.length, "sugestão de post", "sugestões de post")} para aprovar. `
+      : urgentes
+        ? `${plural(urgentes, "item urgente", "itens urgentes")}. `
+        : "";
+  const resumo = r.resumo.replace(/\s+/g, " ").trim();
+  const texto = `${destaque}${resumo}`;
+  return {
+    titulo: `Muse · ${NOME_TIPO[r.tipo]} (${r.turno === "manha" ? "manhã" : "tarde"})`,
+    texto: texto.length > 180 ? `${texto.slice(0, 179).trimEnd()}…` : texto,
+    url: TELA_DO_TIPO[r.tipo],
+    tag: `muse-${r.tipo}`,
+  };
+}
