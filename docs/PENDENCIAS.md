@@ -1,11 +1,10 @@
 # Pendências
 
-## Credenciais necessárias (nenhuma foi criada)
+## Credenciais que faltam
+Já cadastradas na Vercel: `DATABASE_URL`, `AUTH_SECRET` e `ANTHROPIC_API_KEY` (IA testada em produção em 07/12/2026).
+
 | Credencial | Para quê | Como obter |
 | --- | --- | --- |
-| `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | Dados reais | Projeto no neon.com → Connect (ver `docs/BANCO-NEON.md`) |
-| `AUTH_SECRET` | Login dos sócios | `npx auth secret`; depois `npm run db:senha -- email` para cada sócio |
-| `ANTHROPIC_API_KEY` | Relatório do lead, análise de editais e escopo dos contratos. Sem ela, tudo funciona com exemplos sem custo; ao cadastrar na Vercel (com `IA_TETO_MENSAL_BRL` e, se quiser, `CLAUDE_MODELO_DIAGNOSTICO`, `CLAUDE_MODELO_EDITAL` e `CLAUDE_MODELO_CONTRATO`), os mesmos botões passam a usar a IA | console.anthropic.com |
 | Bucket S3/R2 | PDFs de editais e contratos | Cloudflare R2 |
 | `INTER_*` (certificado, chave, client id/secret) | Saldo e extrato (código pronto em `src/lib/conexoes/banco.ts`) | Após abrir a conta PJ; ver `docs/CONEXOES.md` |
 | `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` | Triagem do e-mail e rascunhos | Google Cloud + `npm run gmail:autorizar`; ver `docs/CONEXOES.md` |
@@ -41,8 +40,10 @@
 - Uma mesma compra às vezes aparece duas vezes no PNCP (dois números de controle com o mesmo objeto). Ficam as duas na lista.
 - O PDF do edital vem da lista de arquivos da contratação; quando o órgão publica só ZIP ou DOCX, a análise dá erro e abre o campo para colar o link de um PDF.
 
-## Análise de editais com IA
-- Na Vercel ainda não há `ANTHROPIC_API_KEY`: o botão Analisar monta só o exemplo sem IA. A leitura real do PDF não foi testada ponta a ponta; testar com um edital da FAPES ao cadastrar a chave.
+## IA
+- Testada em produção em 07/12/2026: relatório e plano do lead ≈ R$ 1,83 (Sonnet), escopo de contrato ≈ R$ 0,01 (Haiku), análise do edital FAPES 29/2026 ≈ R$ 4,77 (Sonnet).
+- O plano do protótipo sai em duas chamadas (o esquema inteiro passa do limite da saída estruturada da API). Se um campo novo for somado aos esquemas, conferir se a API não volta a recusar ("compiled grammar is too large").
+- Editais em ZIP ou DOCX ainda não são lidos pela IA (ver Licitações).
 
 ## Decisões em aberto
 - Com o Neon ligado, ainda usam dados de demonstração só o catálogo de produtos e a automação (agentes e aprovações). Financeiro (lançamentos do painel + Inter quando ligado), editais, documentos, contratos e agenda (Google, quando a credencial existir) já são reais.
