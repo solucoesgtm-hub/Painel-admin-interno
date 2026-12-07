@@ -45,7 +45,7 @@ O e-mail da GTM já é analisado pela Muse (relatórios das 9h e 16h na tela E-m
 ## Segurança (verificação de 07/12/2026)
 - Conferido: login com scrypt e bloqueio por tentativas; toda tela, ação e rota pede login ou chave; rotas da Muse, do cron e do WhatsApp recusam sem a chave certa; cabeçalhos de segurança ativos; nenhum segredo no repositório nem no histórico; npm audit sem vulnerabilidades.
 - Corrigido: a planilha do contador não deixa mais uma descrição virar fórmula no Excel.
-- Risco baixo, para depois: a política de scripts (CSP) ainda aceita script em linha (`unsafe-inline`); dá para trocar por nonce, já que as telas são geradas a cada acesso.
+- Feito: a política de scripts (CSP) usa nonce a cada acesso (`src/proxy.ts`); script injetado na página é bloqueado. Estilos em linha continuam liberados (gráficos usam style="").
 - Risco baixo: o repositório é público e mostra o e-mail pessoal de quem fez os commits. Para os próximos, usar o e-mail "noreply" do GitHub em `git config user.email`.
 - Risco baixo: o download do PDF do edital bloqueia endereços internos pelo nome, mas não confere o IP final. Só sócios logados usam.
 
