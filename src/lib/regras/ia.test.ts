@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { exemploRelatorioPlano } from "../ia/exemplo";
 import {
   custoEstimadoBRL,
+  modeloDaFinalidade,
+  reservaDoUso,
   esquemaPedidoPlano,
   esquemaPlano,
   esquemaPlanoIA,
@@ -134,5 +136,23 @@ describe("trava de uso da IA", () => {
     expect(limiteCreditosBRL(100, 5.5)).toBeCloseTo(522.5);
     expect(bloqueioIa({ ...base, gastoTotal: 520, finalidade: "diagnostico" })).toMatch(/créditos/);
     expect(bloqueioIa({ ...base, gastoTotal: 500, finalidade: "diagnostico" })).toBeNull();
+  });
+});
+
+describe("modelo de cada uso", () => {
+  it("usa a variável do uso, depois a antiga, depois o padrão", () => {
+    expect(modeloDaFinalidade("edital", {})).toBe("claude-sonnet-5-5");
+    expect(modeloDaFinalidade("contrato", {})).toBe("claude-haiku-5-5");
+    expect(modeloDaFinalidade("edital", { CLAUDE_MODEL: "claude-opus-5-5" })).toBe("claude-opus-5-5");
+    expect(modeloDaFinalidade("edital", { CLAUDE_MODEL: "claude-opus-5-5", CLAUDE_MODELO_EDITAL: "claude-sonnet-5-5" })).toBe("claude-sonnet-5-5");
+    expect(modeloDaFinalidade("diagnostico", { CLAUDE_MODELO_EDITAL: "claude-opus-5-5" })).toBe("claude-sonnet-5-5");
+    expect(modeloDaFinalidade("contrato", { CLAUDE_MODELO_RAPIDO: "claude-sonnet-5-5", CLAUDE_MODELO_CONTRATO: "  " })).toBe("claude-sonnet-5-5");
+  });
+
+  it("a reserva acompanha o preço do modelo escolhido", () => {
+    expect(reservaDoUso("edital")).toBe(3);
+    expect(reservaDoUso("edital", "claude-sonnet-5-5")).toBe(3);
+    expect(reservaDoUso("edital", "claude-opus-5-5")).toBe(5);
+    expect(reservaDoUso("contrato", "claude-sonnet-5-5")).toBe(0.9);
   });
 });

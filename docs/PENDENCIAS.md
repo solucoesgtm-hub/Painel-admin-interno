@@ -5,7 +5,7 @@
 | --- | --- | --- |
 | `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | Dados reais | Projeto no neon.com → Connect (ver `docs/BANCO-NEON.md`) |
 | `AUTH_SECRET` | Login dos sócios | `npx auth secret`; depois `npm run db:senha -- email` para cada sócio |
-| `ANTHROPIC_API_KEY` | Relatório e plano com IA na ficha do lead. Sem ela, o sistema já funciona com um exemplo montado a partir do diagnóstico (sem custo); ao cadastrar na Vercel (com `CLAUDE_MODEL` e `IA_TETO_MENSAL_BRL`), o mesmo botão passa a usar a IA | console.anthropic.com |
+| `ANTHROPIC_API_KEY` | Relatório do lead, análise de editais e escopo dos contratos. Sem ela, tudo funciona com exemplos sem custo; ao cadastrar na Vercel (com `IA_TETO_MENSAL_BRL` e, se quiser, `CLAUDE_MODELO_DIAGNOSTICO`, `CLAUDE_MODELO_EDITAL` e `CLAUDE_MODELO_CONTRATO`), os mesmos botões passam a usar a IA | console.anthropic.com |
 | Bucket S3/R2 | PDFs de editais e contratos | Cloudflare R2 |
 | `INTER_*` (certificado, chave, client id/secret) | Saldo e extrato (código pronto em `src/lib/conexoes/banco.ts`) | Após abrir a conta PJ; ver `docs/CONEXOES.md` |
 | `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` | Triagem do e-mail e rascunhos | Google Cloud + `npm run gmail:autorizar`; ver `docs/CONEXOES.md` |

@@ -164,6 +164,27 @@ export const NOME_FINALIDADE: Record<FinalidadeIa, string> = { diagnostico: "rel
 /** Quanto precisa sobrar (R$) para começar cada uso: uma geração não estoura o teto no meio. */
 export const RESERVA_POR_USO_BRL: Record<FinalidadeIa, number> = { diagnostico: 4, contrato: 0.3, edital: 3 };
 
+/* ---------------- Modelo de cada uso ---------------- */
+/** Padrão de cada uso: Sonnet onde o texto exige raciocínio (lead, edital), Haiku no texto curto (contrato). */
+export const MODELO_PADRAO: Record<FinalidadeIa, string> = { diagnostico: "claude-sonnet-5-5", contrato: "claude-haiku-5-5", edital: "claude-sonnet-5-5" };
+/** Variável que escolhe o modelo de cada uso (na Vercel). */
+export const VARIAVEL_MODELO: Record<FinalidadeIa, string> = { diagnostico: "CLAUDE_MODELO_DIAGNOSTICO", contrato: "CLAUDE_MODELO_CONTRATO", edital: "CLAUDE_MODELO_EDITAL" };
+/** Variáveis antigas, ainda aceitas quando a do uso está vazia. */
+const VARIAVEL_ANTIGA: Record<FinalidadeIa, string> = { diagnostico: "CLAUDE_MODEL", contrato: "CLAUDE_MODELO_RAPIDO", edital: "CLAUDE_MODEL" };
+
+/** Modelo de um uso: a variável do uso, senão a antiga, senão o padrão. */
+export function modeloDaFinalidade(f: FinalidadeIa, ambiente: Record<string, string | undefined>): string {
+  return ambiente[VARIAVEL_MODELO[f]]?.trim() || ambiente[VARIAVEL_ANTIGA[f]]?.trim() || MODELO_PADRAO[f];
+}
+
+/** Reserva do uso proporcional ao preço do modelo escolhido (Opus no edital reserva mais que Sonnet). */
+export function reservaDoUso(f: FinalidadeIa, modelo?: string): number {
+  const base = RESERVA_POR_USO_BRL[f];
+  if (!modelo) return base;
+  const fator = precoModelo(modelo).saida / precoModelo(MODELO_PADRAO[f]).saida;
+  return Math.round(base * fator * 100) / 100;
+}
+
 export const finalidadePermitida = (f: unknown): f is FinalidadeIa => (FINALIDADES_IA as readonly unknown[]).includes(f);
 
 /** Limite total em reais a partir dos créditos em dólar. */
@@ -173,9 +194,9 @@ export const limiteCreditosBRL = (creditosUSD: number, cotacao: number) => credi
  * Motivo para não usar a IA agora, ou null quando pode. Regras: só as finalidades permitidas,
  * cabe a reserva no teto do mês e cabe a reserva no que resta dos créditos.
  */
-export function bloqueioIa(o: { finalidade: unknown; gastoMes: number; gastoTotal: number; tetoMes: number; limiteTotal: number }): string | null {
+export function bloqueioIa(o: { finalidade: unknown; modelo?: string; gastoMes: number; gastoTotal: number; tetoMes: number; limiteTotal: number }): string | null {
   if (!finalidadePermitida(o.finalidade)) return "A IA está reservada para os contratos, o relatório do diagnóstico e a análise de editais.";
-  const reserva = RESERVA_POR_USO_BRL[o.finalidade];
+  const reserva = reservaDoUso(o.finalidade, o.modelo);
   if (o.gastoTotal + reserva > o.limiteTotal) return "Os créditos da API do Claude estão no fim. Recarregue no console da Anthropic e ajuste IA_CREDITOS_USD.";
   if (o.gastoMes + reserva > o.tetoMes) return "Teto mensal de IA atingido. As gerações voltam no próximo mês.";
   return null;

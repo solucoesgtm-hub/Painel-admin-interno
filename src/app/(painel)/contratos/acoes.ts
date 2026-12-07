@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { catalogoProdutos } from "@/lib/demonstracao";
-import { gerarEstruturado, iaConfigurada, modeloRapido } from "@/lib/ia/claude";
+import { gerarEstruturado, iaConfigurada } from "@/lib/ia/claude";
 import { liberarIa } from "@/lib/ia/estado";
 import { escopoPadrao, esquemaDocumento, esquemaEscopoIa, montarContrato } from "@/lib/regras/contrato-documento";
 import { buscarEmpresa, listarContratos, registrarUsoIa, salvarDocumentoContrato } from "@/lib/repositorio";
@@ -32,10 +32,9 @@ export async function acaoSugerirEscopo(entrada: unknown): Promise<{ ok: true; e
   const bloqueio = await liberarIa("contrato");
   if (bloqueio) return { ok: true, escopo: padrao, fonte: "modelo", aviso: `${bloqueio} Usei o escopo padrão do modelo.` };
 
-  // Texto curto: modelo rápido (Haiku), custa centavos por escopo.
+  // Texto curto: o modelo vem de CLAUDE_MODELO_CONTRATO (padrão Haiku, centavos por escopo).
   const g = await gerarEstruturado({
     finalidade: "contrato",
-    modelo: modeloRapido(),
     sistema: SISTEMA_ESCOPO,
     mensagens: [JSON.stringify({ servico: produto, descricaoDoCatalogo: catalogo?.descricao ?? null, cliente, observacoesDoContrato: observacoes })],
     esquema: esquemaEscopoIa,

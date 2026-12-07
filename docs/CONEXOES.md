@@ -11,35 +11,38 @@ Código: `src/lib/conexoes/` (Gmail, Inter, WhatsApp) e `src/lib/ia/` (Claude).
 
 ---
 
-## 1. IA (Claude): só contratos e relatório do diagnóstico
+## 1. IA (Claude): relatório do lead, análise de editais e escopo dos contratos
 
-A API do Claude atende **apenas dois usos**, travados no servidor (`gerarEstruturado` recusa qualquer outra finalidade):
+A API do Claude atende **apenas três usos**, travados no servidor (`gerarEstruturado` recusa qualquer outra finalidade). Cada uso tem a própria variável de modelo:
 
-| Uso | Modelo | Custo estimado por uso |
-| --- | --- | --- |
-| Relatório e plano do diagnóstico do lead (`/api/ia/plano`) | `CLAUDE_MODEL` (padrão `claude-sonnet-5-5`) | R$ 2 a R$ 4 (máx. ~R$ 6 com nova tentativa) |
-| Escopo do contrato (`/contratos` → Gerar documento) | `CLAUDE_MODELO_RAPIDO` (padrão `claude-haiku-5-5`) | menos de R$ 0,10 |
+| Uso | Variável do modelo | Padrão | Custo estimado por uso (padrão) |
+| --- | --- | --- | --- |
+| Relatório e plano do diagnóstico do lead (`/api/ia/plano`) | `CLAUDE_MODELO_DIAGNOSTICO` | `claude-sonnet-5-5` | R$ 2 a R$ 4 |
+| Análise do PDF do edital (`/editais/[id]` → Analisar) | `CLAUDE_MODELO_EDITAL` | `claude-sonnet-5-5` | R$ 1 a R$ 3 |
+| Escopo do contrato (`/contratos` → Gerar documento) | `CLAUDE_MODELO_CONTRATO` | `claude-haiku-5-5` | menos de R$ 0,30 |
+
+Recomendação: Haiku no contrato (texto curto, segue um modelo), Sonnet no lead e no edital. Opus (`claude-opus-5-5`) custa cerca de 1,7× o Sonnet; só vale num edital de valor alto. A tela Conexões mostra o modelo de cada uso.
 
 A triagem do e-mail usa só regras simples, sem IA e sem custo.
 
 | Variável | O que é |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Chave criada em console.anthropic.com → API Keys |
-| `CLAUDE_MODEL` | Modelo do relatório do diagnóstico. Padrão: `claude-sonnet-5-5` |
-| `CLAUDE_MODELO_RAPIDO` | Modelo do escopo do contrato. Padrão: `claude-haiku-5-5` |
+| `CLAUDE_MODELO_DIAGNOSTICO` / `CLAUDE_MODELO_EDITAL` / `CLAUDE_MODELO_CONTRATO` | Modelo de cada uso (tabela acima). Vazias usam o padrão |
+| `CLAUDE_MODEL` / `CLAUDE_MODELO_RAPIDO` | Nomes antigos, ainda aceitos: o primeiro vale para lead e edital, o segundo para contrato, quando a variável do uso está vazia |
 | `IA_CREDITOS_USD` | Total de créditos de API já comprados, em dólar. Padrão: 100. Ao recarregar, some o valor novo |
 | `IA_TETO_MENSAL_BRL` | Teto de gasto por mês. Padrão: 55 (≈ US$ 10, uns 15 a 20 relatórios) |
 | `IA_COTACAO_DOLAR` | Cotação usada para estimar o custo. Padrão: 5,50 |
 
 Como o orçamento funciona:
-- cada uso só começa se sobrar uma reserva (R$ 4 no relatório, R$ 0,30 no contrato) dentro do teto do mês **e** dentro de 95% dos créditos;
+- cada uso só começa se sobrar uma reserva (R$ 4 no relatório, R$ 3 no edital, R$ 0,30 no contrato, com o modelo padrão) dentro do teto do mês **e** dentro de 95% dos créditos. Com um modelo mais caro, a reserva sobe na mesma proporção (Opus no edital reserva R$ 5);
 - passou do limite, o relatório fica bloqueado com aviso e o contrato usa o escopo padrão do modelo, sem custo;
 - todo gasto fica registrado (planos de IA e histórico `uso_ia`).
 
 1. Crie a chave em console.anthropic.com e, por segurança, defina também um limite de gasto no próprio console (Settings → Limits).
 2. Cadastre as variáveis na Vercel e aperte **Testar** em Conexões. O teste só confere a chave e os modelos, sem custo.
 
-Sem a chave, o relatório usa um exemplo montado pelo diagnóstico e o contrato usa o escopo padrão, sem custo.
+Sem a chave, o relatório e a análise de edital usam um exemplo montado pelo sistema e o contrato usa o escopo padrão, sem custo.
 
 ## 2. Gmail: caixa de entrada, triagem e rascunhos
 

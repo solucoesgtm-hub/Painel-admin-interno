@@ -4,7 +4,7 @@
 import "server-only";
 import { bloqueioIa, limiteCreditosBRL, type EstadoIA, type FinalidadeIa } from "../regras/ia";
 import { gastoIaDoMes, gastoIaTotal } from "../repositorio";
-import { cotacaoDolar, creditosUSD, iaConfigurada, tetoMensalBRL } from "./claude";
+import { cotacaoDolar, creditosUSD, iaConfigurada, modeloDe, tetoMensalBRL } from "./claude";
 
 async function gastos() {
   const [gastoMes, gastoTotal] = await Promise.all([gastoIaDoMes(), gastoIaTotal()]);
@@ -27,5 +27,5 @@ export async function liberarIa(finalidade: FinalidadeIa): Promise<string | null
   if (!iaConfigurada()) return "A IA ainda não está ligada.";
   const g = await gastos().catch(() => null);
   if (!g) return "Não foi possível conferir o gasto da IA agora.";
-  return bloqueioIa({ finalidade, ...g });
+  return bloqueioIa({ finalidade, modelo: modeloDe(finalidade), ...g });
 }

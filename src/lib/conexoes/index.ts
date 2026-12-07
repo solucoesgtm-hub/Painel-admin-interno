@@ -2,7 +2,7 @@
 // Nunca devolve valores de variáveis, só os NOMES das que faltam.
 import "server-only";
 import { hojeISO, somarDias } from "../formato";
-import { iaConfigurada, modeloIa, modeloRapido, verificarIa } from "../ia/claude";
+import { iaConfigurada, modeloDe, verificarIa } from "../ia/claude";
 import { configuracaoBancaria, provedorBancario } from "./banco";
 import { lerVariaveis, mensagemDeErro, type Teste } from "./comum";
 import { provedorEmail, VARIAVEIS_GMAIL } from "./gmail";
@@ -40,10 +40,12 @@ export function estadoConexoes(): EstadoConexao[] {
     {
       id: "claude",
       nome: "IA (Claude)",
-      para: "Somente o relatório do diagnóstico e o escopo dos contratos, dentro do teto do mês e dos créditos.",
+      para: "Somente o relatório do lead, a análise de editais e o escopo dos contratos, dentro do teto do mês e dos créditos.",
       situacao: situacao(1, claude),
       faltando: claude,
-      detalhe: iaConfigurada() ? `Diagnóstico: ${modeloIa()} · contrato: ${modeloRapido()}` : "Sem a chave, o diagnóstico usa um exemplo e o contrato o escopo padrão, sem custo.",
+      detalhe: iaConfigurada()
+        ? `Relatório do lead: ${modeloDe("diagnostico")} · editais: ${modeloDe("edital")} · contratos: ${modeloDe("contrato")}`
+        : "Sem a chave, o relatório e a análise de edital usam um exemplo e o contrato o escopo padrão, sem custo.",
     },
     { id: "gmail", nome: "Gmail", para: "Ler a caixa de entrada, separar por regras simples e criar rascunhos de resposta (nunca envia sozinho).", situacao: situacao(3, gmail), faltando: gmail },
     {

@@ -5,13 +5,14 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
-import { COTACAO_PADRAO, CREDITOS_PADRAO_USD, custoEstimadoBRL, finalidadePermitida, numeroDoAmbiente, TETO_PADRAO_BRL, type FinalidadeIa, type Uso } from "../regras/ia";
+import { COTACAO_PADRAO, CREDITOS_PADRAO_USD, custoEstimadoBRL, FINALIDADES_IA, finalidadePermitida, modeloDaFinalidade, numeroDoAmbiente, TETO_PADRAO_BRL, type FinalidadeIa, type Uso } from "../regras/ia";
 
 export const iaConfigurada = () => !!process.env.ANTHROPIC_API_KEY?.trim();
-/** Modelo do relatório do diagnóstico: Sonnet equilibra qualidade e custo (Opus custa ~1,7× mais). */
-export const modeloIa = () => process.env.CLAUDE_MODEL?.trim() || "claude-sonnet-5-5";
-/** Modelo barato e rápido para textos curtos (escopo do contrato). */
-export const modeloRapido = () => process.env.CLAUDE_MODELO_RAPIDO?.trim() || "claude-haiku-5-5";
+/**
+ * Modelo de cada uso, escolhido na Vercel: CLAUDE_MODELO_DIAGNOSTICO, CLAUDE_MODELO_EDITAL e
+ * CLAUDE_MODELO_CONTRATO (vazias = CLAUDE_MODEL / CLAUDE_MODELO_RAPIDO, ou o padrão de regras/ia.ts).
+ */
+export const modeloDe = (f: FinalidadeIa) => modeloDaFinalidade(f, process.env);
 export const tetoMensalBRL = () => numeroDoAmbiente(process.env.IA_TETO_MENSAL_BRL, TETO_PADRAO_BRL);
 export const cotacaoDolar = () => numeroDoAmbiente(process.env.IA_COTACAO_DOLAR, COTACAO_PADRAO);
 /** Créditos de API comprados (US$). Ao recarregar, aumente IA_CREDITOS_USD pelo total já comprado. */
@@ -36,7 +37,7 @@ export async function gerarEstruturado<T>(opcoes: {
   /** PDFs enviados antes das mensagens (base64), ex.: o edital oficial. Ficam em cache entre as tentativas. */
   documentos?: { base64: string; titulo: string }[];
   esquema: z.ZodType<T>;
-  /** Outro modelo só para esta chamada (padrão: CLAUDE_MODEL). */
+  /** Outro modelo só para esta chamada (padrão: o modelo da finalidade). */
   modelo?: string;
   /** Limite de tokens de saída (padrão 16000). Limita também o custo máximo de cada chamada. */
   maxTokens?: number;
@@ -44,7 +45,7 @@ export async function gerarEstruturado<T>(opcoes: {
 }): Promise<ResultadoChamada<T>> {
   // Trava no servidor: nenhum outro recurso do sistema consegue gastar os créditos da API.
   if (!finalidadePermitida(opcoes.finalidade)) throw new Error("Uso da IA não permitido.");
-  const modelo = opcoes.modelo ?? modeloIa();
+  const modelo = opcoes.modelo ?? modeloDe(opcoes.finalidade);
   const cliente = new Anthropic({ timeout: LIMITE_MS, maxRetries: 1 });
   const total: Uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   const inicio = Date.now();
@@ -144,14 +145,15 @@ export async function verificarIa(): Promise<{ ok: true; detalhe: string } | { o
   if (!iaConfigurada()) return { ok: false, detalhe: "ANTHROPIC_API_KEY não definida." };
   const cliente = new Anthropic({ timeout: 15_000, maxRetries: 0 });
   try {
-    const [principal, rapido] = await Promise.all([cliente.models.retrieve(modeloIa()), cliente.models.retrieve(modeloRapido())]);
-    return { ok: true, detalhe: `Modelos disponíveis: ${principal.id} e ${rapido.id}.` };
+    const modelos = [...new Set(FINALIDADES_IA.map(modeloDe))];
+    const achados = await Promise.all(modelos.map((m) => cliente.models.retrieve(m)));
+    return { ok: true, detalhe: `Modelos disponíveis: ${achados.map((m) => m.id).join(", ")}.` };
   } catch (e) {
     return {
       ok: false,
       detalhe:
         e instanceof Anthropic.AuthenticationError ? "Chave da API do Claude inválida."
-        : e instanceof Anthropic.NotFoundError ? "Modelo não encontrado. Confira CLAUDE_MODEL e CLAUDE_MODELO_RAPIDO."
+        : e instanceof Anthropic.NotFoundError ? "Modelo não encontrado. Confira CLAUDE_MODELO_DIAGNOSTICO, CLAUDE_MODELO_EDITAL e CLAUDE_MODELO_CONTRATO."
         : e instanceof Anthropic.APIError ? `Erro da API do Claude (${e.status ?? "sem código"}).`
         : "Não foi possível falar com a API do Claude.",
     };
