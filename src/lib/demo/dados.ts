@@ -267,23 +267,6 @@ export const EVENTOS: Evento[] = [
   { id: "ev11", titulo: "Agente de agendamento — entrega", data: d(4), inicio: "10:00", fim: "11:30", socioId: "s-gabriel", tipo: "proximo_passo" },
 ];
 
-// ---------- Automação ----------
-export type Aprovacao = { id: string; agente: string; titulo: string; conteudo: string; contexto: string; criadaEm: string };
-export const APROVACOES: Aprovacao[] = [
-  { id: "a1", agente: "Agente de follow-up", titulo: "Mensagem de retorno — Restaurante Sabor da Serra", contexto: "Proposta enviada há 8 dias sem resposta", conteudo: "Olá! Tudo bem? Passando para saber se conseguiu olhar a proposta do atendente no WhatsApp. Posso tirar alguma dúvida ou ajustar algo?", criadaEm: ts(0, "08:30") },
-  { id: "a2", agente: "Agente financeiro", titulo: "Lembrete de pagamento — Auto Peças Central", contexto: "Mensalidade vencida há 3 dias", conteudo: "Oi! Lembrando que a mensalidade de R$ 340,00 venceu. Segue a chave Pix para facilitar. Qualquer coisa, estamos à disposição.", criadaEm: ts(0, "07:05") },
-  { id: "a3", agente: "Radar de editais", titulo: "Incluir na triagem — Chamada de inovação municipal", contexto: "Novo edital encontrado na página monitorada", conteudo: "Edital de R$ 30.000 para soluções digitais em municípios do noroeste do ES. Prazo em 22 dias.", criadaEm: ts(-1, "06:00") },
-];
-
-export type Agente = { id: string; nome: string; situacao: "ativo" | "pausado" | "erro"; gatilho: string; ultimaExecucao: string; custoMes: number; teto: number };
-export const AGENTES: Agente[] = [
-  { id: "ag1", nome: "Agente de follow-up", situacao: "ativo", gatilho: "Diário, 08:00", ultimaExecucao: ts(0, "08:00"), custoMes: 18.4, teto: 40 },
-  { id: "ag2", nome: "Agente financeiro", situacao: "ativo", gatilho: "Pix recebido + diário 07:00", ultimaExecucao: ts(0, "07:00"), custoMes: 9.7, teto: 30 },
-  { id: "ag3", nome: "Radar de editais", situacao: "ativo", gatilho: "Semanal, segunda 06:00", ultimaExecucao: ts(-2, "06:00"), custoMes: 31.2, teto: 35 },
-  { id: "ag4", nome: "Leitor de editais", situacao: "pausado", gatilho: "Novo PDF na triagem", ultimaExecucao: ts(-6, "13:20"), custoMes: 12.1, teto: 60 },
-  { id: "ag5", nome: "Resumo de diagnóstico", situacao: "erro", gatilho: "Diagnóstico concluído", ultimaExecucao: ts(-1, "15:02"), custoMes: 4.3, teto: 25 },
-];
-
 // ---------- Análise ----------
 export const ANALISE = {
   conversao: [

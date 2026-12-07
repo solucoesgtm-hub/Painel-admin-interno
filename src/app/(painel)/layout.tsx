@@ -1,7 +1,7 @@
 import { Casca } from "@/components/layout/casca";
 import { ProvedorConfirmacao } from "@/components/ui/confirmar";
 import { ProvedorAvisos } from "@/components/ui/toast";
-import { aprovacoesPendentes } from "@/lib/demonstracao";
+import { lerPendencias } from "@/lib/automacao";
 import { data, diaSemana, hojeISO } from "@/lib/formato";
 import { estaParado, nomeEtapa } from "@/lib/regras/funil";
 import { contarMensagensNaoLidas, listarLeads, listarTodosLembretes, modoDemo } from "@/lib/repositorio";
@@ -13,10 +13,16 @@ import { signOut } from "@/auth";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const socio = await exigirSocio();
-  const [leads, naoLidas, lembretes] = await Promise.all([listarLeads(), contarMensagensNaoLidas(socio), listarTodosLembretes().catch(() => [])]);
+  const [leads, naoLidas, lembretes, pendencias] = await Promise.all([
+    listarLeads(),
+    contarMensagensNaoLidas(socio),
+    listarTodosLembretes().catch(() => []),
+    lerPendencias().catch(() => null),
+  ]);
   const contadores = {
     "/leads": leads.filter((l) => estaParado(l.etapa, l.etapaDesde)).length,
-    "/automacao": aprovacoesPendentes().length,
+    // Sugestões de post, campanhas e e-mails urgentes da Muse esperando um sócio.
+    "/automacao": pendencias?.total ?? 0,
     "/chat": naoLidas,
     // Lembretes e tarefas atrasados (abertos com prazo vencido).
     "/lembretes": resumoLembretes(lembretes, hojeISO()).atrasados,

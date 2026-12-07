@@ -20,7 +20,7 @@ import { Avatar, CabecalhoCartao, Cartao, LinkIcone, cn, type Tom } from "@/comp
 import { Contagem } from "@/components/ui/contagem";
 import { ResumoDia, type CompromissoResumo, type DiaResumo } from "@/components/resumo-dia";
 import { lerCaixa, lerMensalidades, meiDoAno } from "@/lib/caixa";
-import { aprovacoesPendentes } from "@/lib/demonstracao";
+import { lerPendencias } from "@/lib/automacao";
 import { certidoesPedindoAtencao } from "@/lib/regras/documentos";
 import { FUSO, brl, dataCurta, diasEntre, hojeISO, paraData, pct, relativo, somarDias } from "@/lib/formato";
 import { AGENDA_GTM } from "@/lib/regras/agenda";
@@ -78,7 +78,7 @@ export default async function Inicio() {
   // Mensalidades dos contratos vigentes, com as baixas do Financeiro e a conciliação com o banco.
   const { cobrancas } = await lerMensalidades(hoje, contratos, caixa);
   const mensalidades = cobrancas.filter((c) => c.competencia === hoje.slice(0, 7));
-  const aprovacoes = aprovacoesPendentes();
+  const pendencias = await lerPendencias().catch(() => null);
   const abertos = leads.filter((l) => l.etapa !== "perdido");
 
   // ---------- Prioridades do dia, da mais urgente para a menos ----------
@@ -115,10 +115,14 @@ export default async function Inicio() {
       titulo: d < 0 ? `${c.nome} vencida` : `${c.nome} vence ${relativo(c.validade)}`,
       detalhe: "Renove antes de enviar qualquer edital.", acao: "Ver" });
   }
-  if (aprovacoes.length)
+  if (pendencias?.total)
     prioridades.push({ id: "aprovacoes", tom: "info", icone: Inbox, href: "/automacao",
-      titulo: `${aprovacoes.length} aprovaç${aprovacoes.length > 1 ? "ões" : "ão"} esperando um sócio`,
-      detalhe: aprovacoes.slice(0, 2).map((a) => a.titulo.split(" — ")[0]).join(" · "), acao: "Revisar" });
+      titulo: `${pendencias.total} ${pendencias.total > 1 ? "itens esperando" : "item esperando"} um sócio`,
+      detalhe: [
+        pendencias.sugestoes.length && `${pendencias.sugestoes.length} sugest${pendencias.sugestoes.length > 1 ? "ões" : "ão"} de post`,
+        pendencias.campanhas.length && `${pendencias.campanhas.length} campanha${pendencias.campanhas.length > 1 ? "s" : ""} para aprovar`,
+        pendencias.emails.length && `${pendencias.emails.length} e-mail${pendencias.emails.length > 1 ? "s" : ""} urgente${pendencias.emails.length > 1 ? "s" : ""}`,
+      ].filter(Boolean).join(" · "), acao: "Revisar" });
   if (paraHoje.length)
     prioridades.push({ id: "hoje", tom: "info", icone: CalendarClock, href: "/leads",
       titulo: `${paraHoje.length} passo${paraHoje.length > 1 ? "s" : ""} para hoje`, detalhe: nomes(paraHoje), acao: "Ver" });

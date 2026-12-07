@@ -48,6 +48,21 @@ export async function diagnosticoParaIa(leadId: string, diagnosticoId?: string) 
   return linha ?? null;
 }
 
+/** Cada uso da IA desde `desde`: gerações de relatório do lead e os "uso_ia" do histórico (nome e custo em centavos). */
+export async function usosDesde(desde: Date) {
+  const [planos, outros] = await Promise.all([
+    db.select({ custo: planosIa.custoCentavos, em: planosIa.criadoEm }).from(planosIa).where(gte(planosIa.criadoEm, desde)),
+    db
+      .select({ nome: sql<string>`coalesce(${historico.detalhes}->>'nome', '')`, custo: sql<number>`coalesce((${historico.detalhes}->>'custoCentavos')::int, 0)`, em: historico.criadoEm })
+      .from(historico)
+      .where(and(eq(historico.entidade, "uso_ia"), gte(historico.criadoEm, desde))),
+  ]);
+  return [
+    ...planos.map((p) => ({ nome: "Relatório do lead", custoCentavos: p.custo, em: p.em.toISOString() })),
+    ...outros.map((o) => ({ nome: o.nome, custoCentavos: Number(o.custo), em: o.em.toISOString() })),
+  ];
+}
+
 /**
  * Soma do custo estimado (centavos) desde `desde`: gerações de plano (inclusive as que falharam)
  * e os demais usos de IA registrados no histórico como "uso_ia" (ex.: triagem de e-mail).

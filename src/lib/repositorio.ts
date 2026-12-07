@@ -857,6 +857,19 @@ async function gastoIaDesde(desde: Date): Promise<number> {
   return (await gastoDesde(desde)) / 100;
 }
 
+/** Cada uso da IA desde `desde` (relatórios de lead, análises de edital, escopos), para a tela de Automação. */
+export async function listarUsosIa(desde: Date): Promise<{ nome: string; custoBRL: number; em: string }[]> {
+  if (modoDemo) {
+    const m = memoria();
+    return [
+      ...m.planosIa.filter((p) => new Date(p.criadoEm) >= desde).map((p) => ({ nome: "Relatório do lead", custoBRL: p.custoBRL, em: p.criadoEm })),
+      ...(m.usoIa ?? []).filter((u) => new Date(u.em) >= desde).map((u) => ({ nome: u.finalidade, custoBRL: u.custoBRL, em: u.em })),
+    ];
+  }
+  const { usosDesde } = await consultasIa();
+  return (await usosDesde(desde)).map((u) => ({ nome: u.nome, custoBRL: u.custoCentavos / 100, em: u.em }));
+}
+
 /**
  * Registra o custo de uma chamada de IA que não é um plano (ex.: triagem de e-mail),
  * para entrar no teto mensal. Fica no histórico como "uso_ia", sem tabela nova.
