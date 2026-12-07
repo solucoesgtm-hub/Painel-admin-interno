@@ -162,7 +162,7 @@ export type FinalidadeIa = (typeof FINALIDADES_IA)[number];
 export const NOME_FINALIDADE: Record<FinalidadeIa, string> = { diagnostico: "relatório do diagnóstico", contrato: "escopo do contrato", edital: "análise de edital" };
 
 /** Quanto precisa sobrar (R$) para começar cada uso: uma geração não estoura o teto no meio. */
-export const RESERVA_POR_USO_BRL: Record<FinalidadeIa, number> = { diagnostico: 4, contrato: 0.3, edital: 3 };
+export const RESERVA_POR_USO_BRL: Record<FinalidadeIa, number> = { diagnostico: 4, contrato: 0.3, edital: 6 };
 
 /* ---------------- Modelo de cada uso ---------------- */
 /** Padrão de cada uso: Sonnet onde o texto exige raciocínio (lead, edital), Haiku no texto curto (contrato). */

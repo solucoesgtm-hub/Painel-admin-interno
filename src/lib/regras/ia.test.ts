@@ -150,9 +150,9 @@ describe("modelo de cada uso", () => {
   });
 
   it("a reserva acompanha o preço do modelo escolhido", () => {
-    expect(reservaDoUso("edital")).toBe(3);
-    expect(reservaDoUso("edital", "claude-sonnet-5-5")).toBe(3);
-    expect(reservaDoUso("edital", "claude-opus-5-5")).toBe(5);
+    expect(reservaDoUso("edital")).toBe(6);
+    expect(reservaDoUso("edital", "claude-sonnet-5-5")).toBe(6);
+    expect(reservaDoUso("edital", "claude-opus-5-5")).toBe(10);
     expect(reservaDoUso("contrato", "claude-sonnet-5-5")).toBe(0.9);
   });
 });

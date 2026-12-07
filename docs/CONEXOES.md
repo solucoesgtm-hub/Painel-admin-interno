@@ -18,7 +18,7 @@ A API do Claude atende **apenas três usos**, travados no servidor (`gerarEstrut
 | Uso | Variável do modelo | Padrão | Custo estimado por uso (padrão) |
 | --- | --- | --- | --- |
 | Relatório e plano do diagnóstico do lead (`/api/ia/plano`) | `CLAUDE_MODELO_DIAGNOSTICO` | `claude-sonnet-5-5` | R$ 2 a R$ 4 |
-| Análise do PDF do edital (`/editais/[id]` → Analisar) | `CLAUDE_MODELO_EDITAL` | `claude-sonnet-5-5` | R$ 1 a R$ 3 |
+| Análise do PDF do edital (`/editais/[id]` → Analisar) | `CLAUDE_MODELO_EDITAL` | `claude-sonnet-5-5` | R$ 3 a R$ 6 (edital de ~50 páginas: R$ 4,77 no teste) |
 | Escopo do contrato (`/contratos` → Gerar documento) | `CLAUDE_MODELO_CONTRATO` | `claude-haiku-5-5` | menos de R$ 0,30 |
 
 Recomendação: Haiku no contrato (texto curto, segue um modelo), Sonnet no lead e no edital. Opus (`claude-opus-5-5`) custa cerca de 1,7× o Sonnet; só vale num edital de valor alto. A tela Conexões mostra o modelo de cada uso.
@@ -35,7 +35,7 @@ A triagem do e-mail usa só regras simples, sem IA e sem custo.
 | `IA_COTACAO_DOLAR` | Cotação usada para estimar o custo. Padrão: 5,50 |
 
 Como o orçamento funciona:
-- cada uso só começa se sobrar uma reserva (R$ 4 no relatório, R$ 3 no edital, R$ 0,30 no contrato, com o modelo padrão) dentro do teto do mês **e** dentro de 95% dos créditos. Com um modelo mais caro, a reserva sobe na mesma proporção (Opus no edital reserva R$ 5);
+- cada uso só começa se sobrar uma reserva (R$ 4 no relatório, R$ 6 no edital, R$ 0,30 no contrato, com o modelo padrão) dentro do teto do mês **e** dentro de 95% dos créditos. Com um modelo mais caro, a reserva sobe na mesma proporção (Opus no edital reserva R$ 10);
 - passou do limite, o relatório fica bloqueado com aviso e o contrato usa o escopo padrão do modelo, sem custo;
 - todo gasto fica registrado (planos de IA e histórico `uso_ia`).
 
