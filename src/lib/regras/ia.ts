@@ -63,7 +63,7 @@ export const esquemaPlano = z.object({
       criteriosAceite: z.array(z.string()),
     }),
     passos: z.array(
-      z.object({ ordem: z.number().int(), titulo: z.string(), descricao: z.string(), estimativaHoras: z.number() }),
+      z.object({ ordem: z.number(), titulo: z.string(), descricao: z.string(), estimativaHoras: z.number() }),
     ),
   }),
 });

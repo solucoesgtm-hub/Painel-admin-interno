@@ -1,8 +1,10 @@
-// Planilha do contador: extrato do mês em CSV (";" e vírgula decimal, abre no Excel em português).
+// Planilha do contador: lançamentos do mês (feitos no painel + extrato do banco, sem repetição)
+// em CSV (";" e vírgula decimal, abre no Excel em português).
 import { lerBanco } from "@/lib/conexoes/banco";
 import { hojeISO } from "@/lib/formato";
-import { categoriaSaida, conciliar, mensalidadesDoMes, planilhaContador } from "@/lib/regras/financeiro";
-import { listarContratos } from "@/lib/repositorio";
+import { categoriaSaida, conciliar, planilhaContador } from "@/lib/regras/financeiro";
+import { cobrancasDosContratos, juntarComBanco } from "@/lib/regras/lancamentos";
+import { listarContratos, listarLancamentos, listarPagamentosMensalidade } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +18,29 @@ export async function GET(req: Request) {
   const hoje = hojeISO();
   const ate = ultimo < hoje ? ultimo : hoje;
   try {
-    const [{ extrato }, contratos] = await Promise.all([lerBanco(`${mes}-01`, ate), listarContratos()]);
-    const doMes = extrato
+    const [manuais, contratos, pagamentos] = await Promise.all([listarLancamentos(`${mes}-01`, ate), listarContratos(), listarPagamentosMensalidade()]);
+    // Sem o banco (desligado ou fora do ar), a planilha sai só com o que foi lançado no painel.
+    const banco = await lerBanco(`${mes}-01`, ate).catch(() => ({ extrato: [] }));
+    const juntos = juntarComBanco(manuais, banco.extrato)
       .filter((l) => l.data.startsWith(mes))
-      .map((l) => (l.tipo === "saida" ? { ...l, categoria: l.categoria ?? categoriaSaida(l.descricao) } : l));
-    const { lancamentos } = conciliar(doMes, mensalidadesDoMes(contratos, `${mes}-15`));
+      .map((l) => ({
+        ...l,
+        categoria: l.tipo === "saida" ? (l.categoria ?? categoriaSaida(l.descricao)) : l.categoria,
+        comprovante: l.manual?.comprovante ?? "",
+      }));
+    const cobrancas = cobrancasDosContratos(contratos, pagamentos, ate);
+    const { lancamentos } = conciliar(juntos.filter((l) => l.origem === "banco"), cobrancas);
+    const conciliados = new Map(lancamentos.map((l) => [l.id, l]));
+    const linhas = juntos.map((l) => conciliados.get(l.id) ?? l);
     // BOM no início para o Excel reconhecer os acentos.
-    return new Response(`﻿${planilhaContador(lancamentos)}`, {
+    return new Response(`﻿${planilhaContador(linhas)}`, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="gtm-extrato-${mes}.csv"`,
+        "Content-Disposition": `attachment; filename="gtm-lancamentos-${mes}.csv"`,
         "Cache-Control": "no-store",
       },
     });
   } catch (e) {
-    return new Response(e instanceof Error ? e.message : "Não foi possível ler o banco.", { status: 502 });
+    return new Response(e instanceof Error ? e.message : "Não foi possível montar a planilha.", { status: 502 });
   }
 }

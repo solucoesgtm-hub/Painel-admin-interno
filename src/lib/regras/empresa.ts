@@ -172,6 +172,8 @@ export type ContratoCliente = {
   documento?: string;
   documentoDados?: Record<string, unknown> | null;
   documentoEm?: string | null;
+  /** Quando o contrato entrou no painel: as mensalidades são cobradas a partir desse mês. */
+  criadoEm?: string | null;
 };
 
 export type EstadoContrato =

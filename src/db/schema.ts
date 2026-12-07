@@ -95,6 +95,8 @@ export const leads = pgTable(
     valorImplantacaoCentavos: integer("valor_implantacao_centavos").notNull().default(0),
     mensalidadeCentavos: integer("mensalidade_centavos").notNull().default(0),
     etapaDesde: timestamp("etapa_desde", { withTimezone: true }).notNull().defaultNow(),
+    /** Lead arquivado: sai do funil e das contas, mas continua com a ficha e o histórico. */
+    arquivadoEm: timestamp("arquivado_em", { withTimezone: true }),
     criadoEm,
     atualizadoEm,
   },
@@ -414,6 +416,29 @@ export const documentosEmpresa = pgTable(
     atualizadoEm,
   },
   (t) => [index("documentos_empresa_validade_idx").on(t.validade)],
+);
+
+/** Entradas e saídas lançadas à mão no financeiro (e as baixas de mensalidade). Valores em centavos. */
+export const lancamentos = pgTable(
+  "lancamentos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tipo: text("tipo").notNull(),
+    valorCentavos: integer("valor_centavos").notNull(),
+    data: date("data").notNull(),
+    descricao: text("descricao").notNull(),
+    categoria: text("categoria").notNull(),
+    contratoId: uuid("contrato_id").references(() => contratos.id, { onDelete: "set null" }),
+    cliente: text("cliente").notNull().default(""),
+    /** Mês da mensalidade paga (AAAA-MM). Um pagamento por contrato e mês. */
+    mensalidade: text("mensalidade"),
+    comprovante: text("comprovante").notNull().default(""),
+    observacoes: text("observacoes").notNull().default(""),
+    criadoPor: uuid("criado_por").references(() => socios.id),
+    criadoEm,
+    atualizadoEm,
+  },
+  (t) => [index("lancamentos_data_idx").on(t.data), uniqueIndex("lancamentos_mensalidade_idx").on(t.contratoId, t.mensalidade)],
 );
 
 export const leadsRelacoes = relations(leads, ({ one, many }) => ({

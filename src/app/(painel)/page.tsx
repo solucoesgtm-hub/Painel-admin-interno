@@ -19,12 +19,12 @@ import { Anel } from "@/components/ui/anel";
 import { Avatar, CabecalhoCartao, Cartao, LinkIcone, cn, type Tom } from "@/components/ui/base";
 import { Contagem } from "@/components/ui/contagem";
 import { ResumoDia, type CompromissoResumo, type DiaResumo } from "@/components/resumo-dia";
-import { lerCaixa, meiDoAno } from "@/lib/caixa";
-import { aprovacoesPendentes, mensalidadesExemplo } from "@/lib/demonstracao";
+import { lerCaixa, lerMensalidades, meiDoAno } from "@/lib/caixa";
+import { aprovacoesPendentes } from "@/lib/demonstracao";
 import { certidoesPedindoAtencao } from "@/lib/regras/documentos";
 import { FUSO, brl, dataCurta, diasEntre, hojeISO, paraData, pct, relativo, somarDias } from "@/lib/formato";
 import { AGENDA_GTM } from "@/lib/regras/agenda";
-import { mensalidadesDoMes, situacaoMensalidade } from "@/lib/regras/financeiro";
+import { situacaoMensalidade } from "@/lib/regras/financeiro";
 import { ETAPAS, estaParado, type EtapaId } from "@/lib/regras/funil";
 import { buscarEmpresa, listarContratos, listarEventos, listarLeads, listarSocios , listarEditaisRadar, listarDocumentos } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
@@ -75,9 +75,9 @@ export default async function Inicio() {
     listarContratos(),
     buscarEmpresa(),
   ]);
-  // Mensalidades: dos contratos vigentes (na demonstração sem contratos, as de exemplo).
-  const doContrato = mensalidadesDoMes(contratos, hoje);
-  const mensalidades = doContrato.length ? doContrato : mensalidadesExemplo();
+  // Mensalidades dos contratos vigentes, com as baixas do Financeiro e a conciliação com o banco.
+  const { cobrancas } = await lerMensalidades(hoje, contratos, caixa);
+  const mensalidades = cobrancas.filter((c) => c.competencia === hoje.slice(0, 7));
   const aprovacoes = aprovacoesPendentes();
   const abertos = leads.filter((l) => l.etapa !== "perdido");
 
@@ -85,7 +85,7 @@ export default async function Inicio() {
   const atrasados = abertos.filter((l) => l.proximoPassoData < hoje);
   const paraHoje = abertos.filter((l) => l.proximoPassoData === hoje);
   const parados = leads.filter((l) => estaParado(l.etapa, l.etapaDesde));
-  const mensalidadesAtrasadas = mensalidades.filter((m) => situacaoMensalidade(m.vencimento, m.pagoEm) === "atrasado");
+  const mensalidadesAtrasadas = cobrancas.filter((m) => situacaoMensalidade(m.vencimento, m.pagoEm, hoje) === "atrasado");
   // O prazo é um instante (ex.: 23:59 de Brasília, que em UTC já é o dia seguinte): o dia conta no fuso de São Paulo.
   const diaDoPrazo = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const editaisUrgentes = (await listarEditaisRadar().catch(() => []))
@@ -104,7 +104,7 @@ export default async function Inicio() {
   if (mensalidadesAtrasadas.length)
     prioridades.push({ id: "mensalidades", tom: "risco", icone: Wallet, href: "/financeiro",
       titulo: `${mensalidadesAtrasadas.length} mensalidade${mensalidadesAtrasadas.length > 1 ? "s" : ""} em atraso`,
-      detalhe: `${brl(mensalidadesAtrasadas.reduce((a, m) => a + m.valor, 0))} a receber · ${nomes(mensalidadesAtrasadas.map((m) => ({ nome: m.cliente })))}`,
+      detalhe: `${brl(mensalidadesAtrasadas.reduce((a, m) => a + m.valor, 0))} a receber · ${nomes([...new Set(mensalidadesAtrasadas.map((m) => m.cliente))].map((nome) => ({ nome })))}`,
       acao: "Cobrar" });
   for (const e of editaisUrgentes)
     prioridades.push({ id: `edital-${e.id}`, tom: "alerta", icone: FileSearch, href: `/editais/${e.id}`,
@@ -136,7 +136,8 @@ export default async function Inicio() {
   // Sem entradas no mês anterior não há base de comparação.
   const variacao = mesAnterior.entradas > 0 ? (mesAtual.entradas - mesAnterior.entradas) / mesAnterior.entradas : null;
   const recorrente = mensalidades.reduce((a, m) => a + m.valor, 0);
-  const semBanco = caixa.fonte === "desligado" || caixa.fonte === "erro";
+  // Sem banco e sem nada lançado à mão, as entradas ficam zeradas: a frase explica por quê.
+  const semBanco = (caixa.fonte === "desligado" || caixa.fonte === "erro") && caixa.manuais === 0;
 
   // ---------- Funil ----------
   const etapasFunil = ETAPAS.filter((e) => e.id !== "perdido").map((e) => {
@@ -254,7 +255,7 @@ export default async function Inicio() {
           <p className="relative mt-5 text-[36px] font-semibold sm:text-[40px] leading-none tracking-[-0.03em]"><Contagem valor={mesAtual.entradas} formato="brl" /></p>
           <p className="relative mt-2 text-sm text-nevoa">
             {semBanco ? (
-              "entradas · aparecem quando o Banco Inter for ligado"
+              "entradas · lance no Financeiro ou ligue o Banco Inter"
             ) : variacao === null ? (
               "entradas · sem mês anterior para comparar"
             ) : (

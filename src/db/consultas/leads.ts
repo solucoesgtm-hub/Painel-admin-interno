@@ -1,6 +1,6 @@
 // Consultas do funil de leads. Toda alteração grava também uma linha no histórico,
 // no mesmo lote, para as duas coisas acontecerem juntas ou nenhuma acontecer.
-import { and, asc, desc, eq, lt, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, notInArray } from "drizzle-orm";
 import { db } from "../index";
 import { diagnosticos, historico, leads, type Etapa, type NovoDiagnostico, type NovoLead } from "../schema";
 
@@ -37,7 +37,7 @@ export async function listarParados(dias = 7) {
   return db
     .select()
     .from(leads)
-    .where(and(lt(leads.etapaDesde, limite), notInArray(leads.etapa, ["manutencao", "perdido"])));
+    .where(and(lt(leads.etapaDesde, limite), notInArray(leads.etapa, ["manutencao", "perdido"]), isNull(leads.arquivadoEm)));
 }
 
 export async function criarLead(dados: Omit<NovoLead, "id">, socioId: string) {
@@ -84,6 +84,21 @@ export async function moverEtapa(
       entidade: "lead",
       entidadeId: leadId,
       detalhes: { etapa, motivoPerda: opcoes.motivoPerda ?? null },
+    }),
+  ]);
+}
+
+/** Arquiva o lead (sai do funil) ou devolve ao funil. */
+export async function arquivarLead(leadId: string, arquivar: boolean, socioId: string, nome: string) {
+  await db.batch([
+    db.update(leads).set({ arquivadoEm: arquivar ? new Date() : null }).where(eq(leads.id, leadId)),
+    db.insert(historico).values({
+      atorTipo: "socio",
+      atorId: socioId,
+      acao: "editou",
+      entidade: "lead",
+      entidadeId: leadId,
+      detalhes: { nome, arquivado: arquivar },
     }),
   ]);
 }

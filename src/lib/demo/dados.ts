@@ -3,6 +3,7 @@
 import { hojeISO, somarDias } from "../formato";
 import type { DocumentoEmpresa } from "../regras/documentos";
 import type { EtapaId } from "../regras/funil";
+import type { LancamentoManual } from "../regras/lancamentos";
 import type { EditalRadar, ExecucaoRadar } from "../regras/radar-editais";
 import type { RelatorioMuse } from "../regras/muse";
 import type { Veredito } from "../regras/pontuacao";
@@ -39,6 +40,8 @@ export type Lead = {
   veredito: Veredito | null;
   valorImplantacao: number;
   mensalidade: number;
+  /** Arquivado: fora do funil e das contas, com ficha e histórico preservados. */
+  arquivadoEm?: string | null;
 };
 
 let n = 0;
@@ -115,16 +118,6 @@ export const FATURAMENTO_MESES = [
   { mes: "nov", entradas: 6890, saidas: 1980 },
 ];
 
-export type Mensalidade = { id: string; cliente: string; produto: string; valor: number; vencimento: string; pagoEm: string | null };
-export const MENSALIDADES: Mensalidade[] = [
-  { id: "m1", cliente: "Padaria São José (exemplo)", produto: "Atendente WhatsApp", valor: 290, vencimento: d(-7), pagoEm: d(-8) },
-  { id: "m2", cliente: "Auto Peças Central (exemplo)", produto: "Atendente WhatsApp + Estoque", valor: 340, vencimento: d(-3), pagoEm: null },
-  { id: "m3", cliente: "Clínica Bem Estar (exemplo)", produto: "Agente de agendamento", valor: 490, vencimento: d(5), pagoEm: null },
-  { id: "m4", cliente: "Loja Estilo Vivo (exemplo)", produto: "Catálogo inteligente", valor: 320, vencimento: d(8), pagoEm: null },
-  { id: "m5", cliente: "Farmácia Vida Plena (exemplo)", produto: "Atendente WhatsApp + Estoque", valor: 450, vencimento: d(12), pagoEm: null },
-  { id: "m6", cliente: "Clínica Sorriso Leve (exemplo)", produto: "Agente de agendamento", valor: 490, vencimento: d(-12), pagoEm: d(-12) },
-];
-
 export type Lancamento = { id: string; data: string; descricao: string; valor: number; tipo: "entrada" | "saida"; conciliadoCom: string | null; categoria?: string };
 export const EXTRATO: Lancamento[] = [
   { id: "e1", data: d(0), descricao: "Pix recebido — Clínica Bem Estar (exemplo)", valor: 1900, tipo: "entrada", conciliadoCom: "Parcela 2/2 implantação" },
@@ -146,6 +139,22 @@ export const CUSTOS_FIXOS = [
 ];
 
 export const MEI = { abertura: "2025-03-01", faturadoNoAno: 61_480 };
+
+/** Mês (AAAA-MM) `n` meses antes ou depois do mês de hoje. */
+const mesRel = (n: number) => {
+  const [a, m] = H.slice(0, 7).split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+const lanc = (id: string, l: Omit<LancamentoManual, "id" | "criadoPor" | "criadoEm" | "contratoId" | "cliente" | "mensalidade" | "comprovante" | "observacoes"> & Partial<LancamentoManual>): LancamentoManual => ({
+  id, contratoId: null, cliente: "", mensalidade: null, comprovante: "", observacoes: "", criadoPor: "s-gabriel", criadoEm: `${l.data}T12:00:00-03:00`, ...l,
+});
+/** Lançamentos manuais fictícios: baixas de mensalidade (uma delas também está no extrato) e uma saída fora do banco. */
+export const LANCAMENTOS_DEMO: LancamentoManual[] = [
+  lanc("demo-l1", { tipo: "entrada", valor: 290, data: `${mesRel(-2)}-12`, descricao: "Mensalidade — Padaria São José (exemplo)", categoria: "Mensalidade", contratoId: "c1", cliente: "Padaria São José (exemplo)", mensalidade: mesRel(-2) }),
+  lanc("demo-l2", { tipo: "entrada", valor: 340, data: `${mesRel(-2)}-05`, descricao: "Mensalidade — Auto Peças Central (exemplo)", categoria: "Mensalidade", contratoId: "c2", cliente: "Auto Peças Central (exemplo)", mensalidade: mesRel(-2) }),
+  lanc("demo-l3", { tipo: "entrada", valor: 290, data: d(-8), descricao: "Mensalidade — Padaria São José (exemplo)", categoria: "Mensalidade", contratoId: "c1", cliente: "Padaria São José (exemplo)", mensalidade: mesRel(-1), comprovante: "https://exemplo.test/comprovante-pix" }),
+  lanc("demo-l4", { tipo: "saida", valor: 39.9, data: d(-3), descricao: "Renovação de domínio (exemplo)", categoria: "Infraestrutura", comprovante: "https://exemplo.test/recibo-dominio", observacoes: "Pago no cartão pessoal do Gabriel; reembolsar." }),
+];
 
 // ---------- Editais ----------
 /** Editais da demonstração, no formato do radar (todos fictícios). */

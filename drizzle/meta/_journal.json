@@ -120,6 +120,13 @@
       "when": 1796436165934,
       "tag": "0016_editais_acompanhamento",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796439729680,
+      "tag": "0017_lancamentos_e_leads_arquivados",
+      "breakpoints": true
     }
   ]
 }

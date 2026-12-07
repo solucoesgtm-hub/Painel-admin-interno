@@ -69,7 +69,9 @@ describe("extrato", () => {
   it("planilha com ponto e vírgula e vírgula decimal", () => {
     const csv = planilhaContador([lanc({ descricao: "Pix; cliente", valor: 1234.5 }), lanc({ data: "2026-11-01", descricao: "DAS", valor: 76.9, tipo: "saida" })]);
     const linhas = csv.split("\r\n");
-    expect(linhas[1]).toBe("01/11/2026;Saída;DAS;Impostos;-76,90");
-    expect(linhas[2]).toBe('10/11/2026;Entrada;"Pix; cliente";;1234,50');
+    expect(linhas[1]).toBe("01/11/2026;Saída;DAS;Impostos;-76,90;Banco;");
+    expect(linhas[2]).toBe('10/11/2026;Entrada;"Pix; cliente";;1234,50;Banco;');
+    const manual = planilhaContador([{ ...lanc({ descricao: "Implantação", valor: 500, categoria: "Implantação" }), origem: "manual", comprovante: "https://exemplo.test/c" }]);
+    expect(manual.split("\r\n")[1]).toBe("10/11/2026;Entrada;Implantação;Implantação;500,00;Lançado no painel;https://exemplo.test/c");
   });
 });

@@ -3,7 +3,7 @@
 // Sem ela, o Hub roda em modo demonstração com dados fictícios em memória.
 import "server-only";
 import { cache } from "react";
-import { CONTRATOS, DOCUMENTOS_DEMO, EDITAIS_DEMO, EXECUCOES_DEMO, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
+import { CONTRATOS, DOCUMENTOS_DEMO, LANCAMENTOS_DEMO, EDITAIS_DEMO, EXECUCOES_DEMO, MUSE_DEMO, POSTS_DEMO, PROJETOS, EMPRESA_DEMO, EVENTOS, HISTORICO_INICIAL, MENSAGENS_DEMO, LEADS_INICIAIS, SOCIOS, type Evento, type EventoHistorico, type Lead, type Socio } from "./demo/dados";
 import type { DadosEvento } from "./regras/agenda";
 import { MINUTOS_PARA_APAGAR, podeApagar, type Mensagem } from "./regras/chat";
 import { EMPRESA_VAZIA, type ContratoCliente, type DadosContrato, type DadosEmpresa } from "./regras/empresa";
@@ -14,6 +14,7 @@ import type { Ideia, Marcador } from "./regras/ideias";
 import type { DadosAprovarPost, EdicaoMuse, Post, RelatorioMuse, TipoMuse, TurnoMuse } from "./regras/muse";
 import type { AnaliseSalva } from "./regras/analise-edital";
 import type { DadosDocumento, DocumentoEmpresa } from "./regras/documentos";
+import type { DadosLancamento, LancamentoManual } from "./regras/lancamentos";
 import { registrarEtapa } from "./regras/acompanhamento-edital";
 import { NOME_SITUACAO_EDITAL, type EditalEncontrado, type EditalRadar, type ExecucaoRadar, type FonteEdital, type ResultadoEdital, type SituacaoEdital } from "./regras/radar-editais";
 import { NOME_SITUACAO_PROJETO, type DadosProjeto, type ProjetoSalvo } from "./regras/projetos";
@@ -63,6 +64,7 @@ type Memoria = {
   editais?: EditalRadar[];
   execucoesRadar?: ExecucaoRadar[];
   documentos?: DocumentoEmpresa[];
+  lancamentos?: LancamentoManual[];
 };
 const g = globalThis as unknown as { __gtmMemoria?: Memoria };
 function memoria(): Memoria {
@@ -86,6 +88,8 @@ function memoria(): Memoria {
     valorImplantacao: 0,
     situacao: c.assinado ? "vigente" : "aguardando",
     observacoes: "",
+    // Cadastrados há 40 dias: as mensalidades da demonstração começam aí.
+    criadoEm: new Date(Date.now() - 40 * 86_400_000).toISOString(),
   }));
   m.eventos ??= structuredClone(EVENTOS);
   m.muse ??= structuredClone(MUSE_DEMO);
@@ -203,7 +207,13 @@ export async function registrarVisto(socioId: string) {
 }
 
 /** Leitura repetida na mesma requisição (layout + página) sai da memória: uma consulta só. */
-export const listarLeads = cache(_listarLeads);
+const todosOsLeads = cache(_listarLeads);
+/** Leads do funil (sem os arquivados). */
+export const listarLeads = cache(async () => (await todosOsLeads()).filter((l) => !l.arquivadoEm));
+/** Leads arquivados, os mais recentes primeiro. */
+export async function listarLeadsArquivados() {
+  return (await todosOsLeads()).filter((l) => l.arquivadoEm).sort((a, b) => b.arquivadoEm!.localeCompare(a.arquivadoEm!));
+}
 async function _listarLeads(): Promise<Lead[]> {
   if (modoDemo) return memoria().leads;
   const { listarFunil } = await neon();
@@ -227,11 +237,13 @@ async function _listarLeads(): Promise<Lead[]> {
     veredito: l.diagnosticos[0]?.veredito ?? null,
     valorImplantacao: l.valorImplantacaoCentavos / 100,
     mensalidade: l.mensalidadeCentavos / 100,
+    arquivadoEm: l.arquivadoEm?.toISOString() ?? null,
   }));
 }
 
+/** Busca também entre os arquivados (a ficha continua acessível). */
 export async function buscarLead(id: string) {
-  const todos = await listarLeads();
+  const todos = await todosOsLeads();
   return todos.find((l) => l.id === id) ?? null;
 }
 
@@ -298,6 +310,18 @@ export async function moverLead(leadId: string, etapa: EtapaId, socio: { id: str
     "lead",
     `${lead.nome} → ${nomeEtapa(etapa)}${motivoPerda && etapa === "perdido" ? ` (${motivoPerda})` : ""}`,
   );
+}
+
+/** Arquiva (tira do funil e das contas) ou devolve o lead ao funil. Fica no histórico. */
+export async function arquivarLead(leadId: string, arquivar: boolean, socio: { id: string; nome: string }) {
+  const lead = await buscarLead(leadId);
+  if (!lead) throw new Error("Lead não encontrado.");
+  if (!modoDemo) {
+    const { arquivarLead } = await neon();
+    return arquivarLead(leadId, arquivar, socio.id, lead.nome);
+  }
+  lead.arquivadoEm = arquivar ? new Date().toISOString() : null;
+  registrar(socio.nome, "editou", "lead", `${lead.nome} ${arquivar ? "arquivado" : "voltou ao funil"}`);
 }
 
 /** Edita dados, próximo passo e valores da proposta do lead, com registro no histórico. */
@@ -413,13 +437,15 @@ export async function listarHistorico(limite = 300): Promise<EventoHistorico[]> 
   const acoes = ["criou", "editou", "excluiu", "moveu_etapa", "aprovou", "recusou", "executou"] as const;
   return linhas.map((h) => {
     const d = (h.detalhes ?? {}) as Record<string, unknown>;
-    const alvo = h.leadNome ?? (typeof d.nome === "string" ? d.nome : h.entidade);
+    const alvo = h.leadNome ?? (typeof d.nome === "string" ? d.nome : typeof d.descricao === "string" ? d.descricao : h.entidade);
     const extra =
       h.acao === "moveu_etapa" && typeof d.etapa === "string"
         ? ` → ${nomeEtapa(d.etapa as EtapaId)}${typeof d.motivoPerda === "string" ? ` (${d.motivoPerda})` : ""}`
         : typeof d.pontuacao === "number"
           ? ` — ${d.pontuacao} pontos`
-          : "";
+          : typeof d.arquivado === "boolean"
+            ? d.arquivado ? " (arquivado)" : " (voltou ao funil)"
+            : "";
     return {
       id: h.id,
       ator: { tipo: h.atorTipo, nome: h.atorNome ?? (h.atorTipo === "sistema" ? "Sistema" : "Agente") },
@@ -492,6 +518,7 @@ export async function listarContratos(): Promise<ContratoCliente[]> {
     documento: c.documento,
     documentoDados: c.documentoDados ?? null,
     documentoEm: c.documentoEm?.toISOString() ?? null,
+    criadoEm: c.criadoEm.toISOString(),
   }));
 }
 
@@ -542,6 +569,7 @@ export async function salvarContrato(d: DadosContrato, socio: { id: string; nome
     valorImplantacao: d.valorImplantacao,
     situacao: d.situacao,
     observacoes: d.observacoes,
+    criadoEm: anterior?.criadoEm ?? new Date().toISOString(),
   };
   const m = memoria();
   m.contratos = anterior ? m.contratos.map((c) => (c.id === novo.id ? novo : c)) : [novo, ...m.contratos];
@@ -1449,4 +1477,65 @@ export async function marcarAgendaEdital(id: string, quantas: number, socio: Soc
     return true;
   }
   return (await consultasEditais()).marcarAgenda(id, socio.id, quantas);
+}
+
+/* ---------------- Lançamentos do financeiro ---------------- */
+async function consultasLancamentos() {
+  return import("@/db/consultas/lancamentos");
+}
+const lancamentosDemo = () => (memoria().lancamentos ??= structuredClone(LANCAMENTOS_DEMO));
+
+/** Lançamentos manuais entre duas datas (inclusive), dos mais recentes para os mais antigos. */
+export async function listarLancamentos(de: string, ate: string): Promise<LancamentoManual[]> {
+  if (!modoDemo) return (await consultasLancamentos()).listarLancamentos(de, ate);
+  return lancamentosDemo()
+    .filter((l) => l.data >= de && l.data <= ate)
+    .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
+}
+
+/** Baixas de mensalidade, de qualquer data. */
+export async function listarPagamentosMensalidade(): Promise<LancamentoManual[]> {
+  if (!modoDemo) return (await consultasLancamentos()).listarPagamentosMensalidade();
+  return lancamentosDemo().filter((l) => l.mensalidade);
+}
+
+export async function buscarLancamento(id: string): Promise<LancamentoManual | null> {
+  if (!modoDemo) return (await consultasLancamentos()).buscarLancamento(id);
+  return lancamentosDemo().find((l) => l.id === id) ?? null;
+}
+
+/** Cria (sem id) ou edita. Devolve o id, ou null se o lançamento não existe. */
+export async function salvarLancamento(d: DadosLancamento, socio: { id: string; nome: string }): Promise<string | null> {
+  if (!modoDemo) return (await consultasLancamentos()).salvarLancamento(d, socio.id);
+  const lista = lancamentosDemo();
+  const anterior = d.id ? lista.find((x) => x.id === d.id) : undefined;
+  if (d.id && !anterior) return null;
+  const novo: LancamentoManual = {
+    id: d.id ?? `demo-l-${crypto.randomUUID().slice(0, 8)}`,
+    tipo: d.tipo,
+    valor: d.valor,
+    data: d.data,
+    descricao: d.descricao,
+    categoria: d.categoria,
+    contratoId: d.contratoId,
+    cliente: d.cliente,
+    mensalidade: d.mensalidade,
+    comprovante: d.comprovante,
+    observacoes: d.observacoes,
+    criadoPor: anterior?.criadoPor ?? socio.id,
+    criadoEm: anterior?.criadoEm ?? new Date().toISOString(),
+  };
+  memoria().lancamentos = anterior ? lista.map((x) => (x.id === novo.id ? novo : x)) : [...lista, novo];
+  registrar(socio.nome, anterior ? "editou" : "criou", "lancamento", d.descricao);
+  return novo.id;
+}
+
+export async function excluirLancamento(id: string, socio: { id: string; nome: string }): Promise<boolean> {
+  if (!modoDemo) return (await consultasLancamentos()).excluirLancamento(id, socio.id);
+  const lista = lancamentosDemo();
+  const alvo = lista.find((x) => x.id === id);
+  if (!alvo) return false;
+  memoria().lancamentos = lista.filter((x) => x.id !== id);
+  registrar(socio.nome, "excluiu", "lancamento", alvo.descricao);
+  return true;
 }

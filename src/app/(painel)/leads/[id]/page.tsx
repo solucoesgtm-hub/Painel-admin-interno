@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, FileSignature, FolderKanban, MapPin, Phone, Receipt, Tag, UserRound } from "lucide-react";
+import { Archive, ArrowLeft, ClipboardCheck, FileSignature, FolderKanban, MapPin, Phone, Receipt, Tag, UserRound } from "lucide-react";
 import {
   Avatar,
   BotaoLink,
@@ -11,10 +11,10 @@ import {
   EstadoVazio,
   Medidor,
 } from "@/components/ui/base";
-import { mensalidadesExemplo } from "@/lib/demonstracao";
+import { lerCaixa, lerMensalidades } from "@/lib/caixa";
 import { estadoContrato } from "@/lib/regras/empresa";
 import { EtiquetaContrato } from "../../contratos/gestao";
-import { brl, data, dataCurta, relativo } from "@/lib/formato";
+import { brl, data, dataCurta, hojeISO, relativo } from "@/lib/formato";
 import { situacaoMensalidade } from "@/lib/regras/financeiro";
 import { estaParado, nomeEtapa } from "@/lib/regras/funil";
 import { PainelPlanoIA } from "@/components/ia/plano-ia";
@@ -22,6 +22,7 @@ import { estadoIa } from "@/lib/ia/estado";
 import { buscarLead, listarContratos, listarDiagnosticos, listarLembretes, listarProjetos, listarSocios, modoDemo, ultimoPlanoIa } from "@/lib/repositorio";
 import { progressoLembretes } from "@/lib/regras/lembretes";
 import { exigirSocio } from "@/lib/sessao";
+import { BotaoArquivarLead } from "./arquivar";
 import { EditarLead } from "./editar";
 import { fotoDoSocio } from "@/lib/regras/avatar";
 
@@ -49,7 +50,12 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
   const projetos = (await listarProjetos()).filter((p) => p.leadId === l.id || p.cliente === base);
   const lembretesProjetos = await listarLembretes(projetos.map((p) => p.id));
   const contratos = todosContratos.filter((c) => c.leadId === l.id || c.cliente === base);
-  const pagamentos = mensalidadesExemplo().filter((m) => m.cliente === base);
+  // Mensalidades dos contratos do cliente (as mesmas do Financeiro), as mais recentes primeiro.
+  const hoje = hojeISO();
+  const { cobrancas } = contratos.some((c) => c.situacao === "vigente" && c.valorMensal > 0)
+    ? await lerMensalidades(hoje, contratos, await lerCaixa(hoje))
+    : { cobrancas: [] };
+  const pagamentos = [...cobrancas].reverse().slice(0, 6);
 
   return (
     <>
@@ -62,7 +68,11 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
           <div className="flex flex-wrap items-center gap-2">
             <Etiqueta tom={l.etapa === "perdido" ? "risco" : l.etapa === "manutencao" || l.etapa === "fechado" ? "ok" : "info"}>{nomeEtapa(l.etapa)}</Etiqueta>
             <EtiquetaVeredito v={l.veredito} />
-            {estaParado(l.etapa, l.etapaDesde) && <Etiqueta tom="alerta">Parado há mais de 7 dias</Etiqueta>}
+            {l.arquivadoEm ? (
+              <Etiqueta tom="neutro" icone={Archive}>Arquivado</Etiqueta>
+            ) : (
+              estaParado(l.etapa, l.etapaDesde) && <Etiqueta tom="alerta">Parado há mais de 7 dias</Etiqueta>
+            )}
           </div>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{l.nome}</h1>
           <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-tinta-3">
@@ -78,7 +88,10 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
             <span>{data(l.proximoPassoData)} · {relativo(l.proximoPassoData)}</span>
             {dono && <span className="inline-flex items-center gap-1.5" title="Cadastrante"><span className="sr-only">Cadastrante: </span><Avatar foto={fotoDoSocio(dono)} nome={dono.nome} cor={dono.cor} tamanho="sm" />{dono.nome}</span>}
           </div>
-          <EditarLead lead={l} socios={socios} />
+          <div className="flex flex-wrap gap-2">
+            <EditarLead lead={l} socios={socios} />
+            <BotaoArquivarLead leadId={l.id} nome={l.nome} arquivado={!!l.arquivadoEm} />
+          </div>
         </div>
       </header>
 
@@ -198,7 +211,7 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
               ) : (
                 <ul className="divide-y divide-areia">
                   {pagamentos.map((m) => {
-                    const s = situacaoMensalidade(m.vencimento, m.pagoEm);
+                    const s = situacaoMensalidade(m.vencimento, m.pagoEm, hoje);
                     return (
                       <li key={m.id} className="flex items-center justify-between px-5 py-3.5 text-sm">
                         <div><p className="numeros font-medium">{brl(m.valor)}</p><p className="text-xs text-tinta-3">Vence {data(m.vencimento)}</p></div>

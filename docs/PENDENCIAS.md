@@ -17,7 +17,12 @@
 - Estudo do sistema e imagens dos protótipos em `docs/` — as telas foram desenhadas a partir da especificação; comparar quando chegarem.
 
 ## Próximas telas (a camada de conexão já está pronta)
-- Financeiro: guardar o extrato no Neon (hoje é lido do banco com cache de 5 min) e conciliação manual das entradas que não batem sozinhas.
+- Financeiro: guardar o extrato no Neon (hoje é lido do banco com cache de 5 min) e ligar à mão uma entrada do banco a uma mensalidade quando a conciliação automática não acerta (hoje dá para "Marcar como pago", e o mesmo valor no extrato não é contado duas vezes).
+
+## Financeiro
+- As mensalidades começam no mês em que o contrato foi cadastrado no painel (ou no início do contrato, se for depois), olhando no máximo 12 meses. Mensalidade de contrato encerrado que ficou em aberto não aparece mais.
+- Um lançamento manual e um item do extrato contam como o mesmo dinheiro quando têm o mesmo tipo, o mesmo valor e datas até 3 dias de distância. Dois pagamentos iguais do mesmo cliente na mesma semana podem ser juntados por engano: conferir quando o Inter estiver ligado.
+- Lançamentos com data futura (agendados) só entram nas contas quando a data chega.
 - Guardar no Neon as mensagens recebidas pelo webhook do WhatsApp e enviar pela caixa de aprovações.
 
 ## Busca de editais: fontes sem leitor
@@ -38,9 +43,8 @@
 
 ## Análise de editais com IA
 - Na Vercel ainda não há `ANTHROPIC_API_KEY`: o botão Analisar monta só o exemplo sem IA. A leitura real do PDF não foi testada ponta a ponta; testar com um edital da FAPES ao cadastrar a chave.
-- Conferir, ao ligar a chave, se a API aceita o formato do plano do diagnóstico: `esquemaPlano` usa `z.number().int()`, que gera "minimum" no JSON Schema (a análise de edital já evita isso).
 
 ## Decisões em aberto
-- Fora do bloco comercial (leads, diagnóstico, análise), da empresa e dos contratos, as telas ainda usam dados de demonstração mesmo com o Neon ligado: financeiro (o extrato vem do banco quando o Inter está ligado), editais, produtos e automação. A agenda usa o Google quando a credencial existir. No Início, só leads e próximos passos são reais.
-- Não há como excluir um lead pela tela (decidir se será exclusão ou arquivamento).
-- Limite de tentativas de login por IP (hoje há só um atraso fixo por tentativa errada).
+- Com o Neon ligado, ainda usam dados de demonstração só o catálogo de produtos e a automação (agentes e aprovações). Financeiro (lançamentos do painel + Inter quando ligado), editais, documentos, contratos e agenda (Google, quando a credencial existir) já são reais.
+- Leads não são excluídos: são arquivados (saem do funil e das contas e podem voltar). Se um dia for preciso apagar de vez (pedido do titular dos dados, LGPD), falta a exclusão definitiva.
+- Login: além do bloqueio por e-mail, há limite de 20 recusas por IP na mesma janela. Se os três sócios errarem muito na mesma rede, o IP fica bloqueado até a janela passar.

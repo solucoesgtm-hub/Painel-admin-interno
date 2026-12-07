@@ -97,7 +97,7 @@ export function citaCliente(descricao: string, cliente: string) {
  * Conciliação automática: cada entrada paga no máximo uma cobrança e vice-versa, quando o valor
  * bate (até 1 centavo) e a descrição cita o cliente. O resto fica para conferência manual.
  */
-export function conciliar(extrato: LancamentoBanco[], cobrancas: CobrancaMensal[]) {
+export function conciliar<L extends LancamentoBanco, C extends CobrancaMensal>(extrato: L[], cobrancas: C[]) {
   const usadas = new Set<string>();
   const pagas = new Map<string, string>();
   const lancamentos = extrato.map((l) => {
@@ -108,7 +108,7 @@ export function conciliar(extrato: LancamentoBanco[], cobrancas: CobrancaMensal[
     if (!c) return l;
     usadas.add(c.id);
     pagas.set(c.id, l.data);
-    return { ...l, conciliadoCom: `Mensalidade — ${c.cliente.replace(/\s*\(exemplo\)$/, "")}` };
+    return { ...l, conciliadoCom: `Mensalidade — ${c.cliente.replace(/\s*\(exemplo\)$/, "")}` } as L;
   });
   return {
     lancamentos,
@@ -148,7 +148,7 @@ export function serieMensal(extrato: LancamentoBanco[], meses: number, hoje = ho
 }
 
 /** Planilha do contador: CSV com ";" e vírgula decimal (abre direto no Excel em português). */
-export function planilhaContador(extrato: LancamentoBanco[]): string {
+export function planilhaContador(extrato: (LancamentoBanco & { origem?: "manual" | "banco"; comprovante?: string })[]): string {
   const campo = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const linhas = [...extrato]
     .sort((x, y) => x.data.localeCompare(y.data))
@@ -157,9 +157,11 @@ export function planilhaContador(extrato: LancamentoBanco[]): string {
         `${l.data.slice(8, 10)}/${l.data.slice(5, 7)}/${l.data.slice(0, 4)}`,
         l.tipo === "entrada" ? "Entrada" : "Saída",
         campo(l.descricao),
-        campo(l.tipo === "saida" ? (l.categoria ?? categoriaSaida(l.descricao)) : (l.conciliadoCom ?? "")),
+        campo(l.tipo === "saida" ? (l.categoria ?? categoriaSaida(l.descricao)) : (l.conciliadoCom ?? l.categoria ?? "")),
         (l.tipo === "entrada" ? l.valor : -l.valor).toFixed(2).replace(".", ","),
+        l.origem === "manual" ? "Lançado no painel" : "Banco",
+        campo(l.comprovante ?? ""),
       ].join(";"),
     );
-  return ["Data;Tipo;Descrição;Categoria ou conciliação;Valor (R$)", ...linhas].join("\r\n");
+  return ["Data;Tipo;Descrição;Categoria ou conciliação;Valor (R$);Origem;Comprovante", ...linhas].join("\r\n");
 }
