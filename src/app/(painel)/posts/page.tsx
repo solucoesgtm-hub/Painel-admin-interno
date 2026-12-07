@@ -101,7 +101,7 @@ function LinhaPost({ p, acao }: { p: Post; acao?: React.ReactNode }) {
         {p.publicadoEm && <span>Publicado em {dataHora(p.publicadoEm)}</span>}
         {midia && <span>{midia}</span>}
         {p.midiaUrl && (
-          <a href={p.midiaUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-tinta">
+          <a href={p.midiaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center underline underline-offset-2 hover:text-tinta pointer-coarse:min-h-11">
             Ver mídia<span className="sr-only"> (abre em nova aba)</span>
           </a>
         )}

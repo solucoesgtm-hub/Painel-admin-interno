@@ -34,12 +34,15 @@ export function SimboloGTM({ className, fundo = true, titulo }: { className?: st
   );
 }
 
-/** Marca completa: símbolo + "GTM Hub / Soluções". `escuro` = texto escuro (sobre o conteúdo claro). */
-export function Logo({ escuro = false, compacto = false }: { escuro?: boolean; compacto?: boolean }) {
+/**
+ * Marca completa: símbolo + "GTM Hub / Soluções". `escuro` = texto escuro (sobre o conteúdo claro).
+ * `recolher`: em telas com menos de 360 px (celular pequeno ou zoom), mostra só o símbolo.
+ */
+export function Logo({ escuro = false, compacto = false, recolher = false }: { escuro?: boolean; compacto?: boolean; recolher?: boolean }) {
   return (
     <span className="group/logo inline-flex items-center gap-2.5">
       <SimboloGTM className="size-10 transition-transform duration-300 ease-suave group-hover/logo:-rotate-6 group-hover/logo:scale-105" />
-      <span className={cn(compacto && "sr-only", escuro ? "text-tinta" : "text-white")}>
+      <span className={cn(compacto && "sr-only", recolher && "max-[359px]:sr-only", escuro ? "text-tinta" : "text-white")}>
         <span className="block text-[15px] font-semibold leading-none tracking-tight">GTM Hub</span>
         <span className={cn("mt-1 block text-[11px] leading-none", escuro ? "text-tinta-3" : "text-nevoa")}>Soluções</span>
       </span>

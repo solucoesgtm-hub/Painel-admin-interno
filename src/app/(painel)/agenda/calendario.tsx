@@ -146,7 +146,7 @@ export function Calendario({
               Hoje
             </button>
             {visao === "semana" ? (
-              <h2 className="ml-2 min-w-0 truncate text-base font-semibold tracking-tight first-letter:uppercase sm:text-lg" aria-live="polite">
+              <h2 className="ml-2 min-w-0 text-balance text-base font-semibold tracking-tight first-letter:uppercase sm:text-lg" aria-live="polite">
                 {titulo}
               </h2>
             ) : (
@@ -220,13 +220,13 @@ export function Calendario({
       {filtro.length === 0 ? (
         <EstadoVazio icone={CalendarX2} titulo="Nenhum sócio selecionado" texto="Ative pelo menos um sócio no filtro para ver os eventos." />
       ) : visao === "semana" ? (
-        <ol className="grid grid-cols-1 divide-y divide-areia md:grid-cols-7 md:divide-x md:divide-y-0">
+        <ol className="grid grid-cols-1 divide-y divide-areia lg:grid-cols-7 lg:divide-x lg:divide-y-0">
           {diasSemana.map((d) => {
             const doDia = visiveis.filter((e) => e.data === d).sort((a, b) => a.inicio.localeCompare(b.inicio));
             const prazosDoDia = prazosVisiveis.filter((p) => p.prazo === d);
             const ehHoje = d === hoje;
             return (
-              <li key={d} className={cn("min-h-28 min-w-0 p-2.5 md:min-h-[420px]", ehHoje && "bg-azul-suave/40", destaque === d && "rd-destaque")}>
+              <li key={d} className={cn("min-h-28 min-w-0 p-2.5 lg:min-h-[420px]", ehHoje && "bg-azul-suave/40", destaque === d && "rd-destaque")}>
                 <p className="mb-2 flex items-center gap-1.5 px-1">
                   <span className="text-xs uppercase tracking-wide text-tinta-3">{fmtDia(d, { weekday: "short" }).replace(".", "")}</span>
                   <span className={cn("numeros text-lg font-semibold", ehHoje && "grid size-8 place-items-center rounded-full bg-azul text-sm text-white")}>
@@ -237,7 +237,7 @@ export function Calendario({
                     onClick={() => novoEm(d)}
                     aria-label={`Novo evento em ${fmtDia(d, { weekday: "long", day: "numeric", month: "long" })}`}
                     title="Novo evento neste dia"
-                    className="ml-auto grid size-9 place-items-center rounded-full text-tinta-3 hover:bg-superficie-2 hover:text-tinta pointer-coarse:size-11"
+                    className="ml-auto grid size-9 shrink-0 place-items-center rounded-full text-tinta-3 hover:bg-superficie-2 hover:text-tinta pointer-coarse:size-11"
                   >
                     <Plus aria-hidden className="size-3.5" />
                   </button>

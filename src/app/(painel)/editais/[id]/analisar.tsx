@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
-import { Botao, Campo, Entrada } from "@/components/ui/base";
+import { Botao, Campo, Entrada, cn } from "@/components/ui/base";
 import { useAviso } from "@/components/ui/toast";
 import type { EventoAnalise } from "@/lib/regras/analise-edital";
 
@@ -90,7 +90,8 @@ export function BotaoAnalisar({
           variante={jaAnalisado ? "secundario" : "primario"}
           disabled={!!andamento || (precisaLink && !link.trim())}
           onClick={analisar}
-          className={andamento ? "[&_svg]:animate-spin" : undefined}
+          // No celular estreito, o botão ocupa a largura toda em vez de vazar pela direita.
+          className={cn("max-sm:w-full", andamento && "[&_svg]:animate-spin")}
         >
           {andamento ? "Analisando…" : jaAnalisado ? "Analisar de novo" : comIa ? "Analisar com IA" : "Montar exemplo de análise"}
         </Botao>

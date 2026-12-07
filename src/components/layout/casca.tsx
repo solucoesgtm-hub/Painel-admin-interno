@@ -150,7 +150,7 @@ function Topo({
       <div className="pointer-events-none absolute inset-0 -bottom-4 bg-offwhite/45 backdrop-blur-xl [mask-image:linear-gradient(to_bottom,black_70%,transparent)] xl:hidden" />
       <div className="relative mx-auto flex h-[72px] max-w-[1520px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Link href="/" aria-label="GTM Hub, início" className="shrink-0 rounded-xl">
-          <Logo escuro />
+          <Logo escuro recolher />
         </Link>
 
         <div className="mx-auto hidden xl:block">

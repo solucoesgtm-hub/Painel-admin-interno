@@ -232,7 +232,8 @@ function CardLead({
       <div className="flex items-start gap-2">
         <GripVertical aria-hidden className="mt-0.5 size-4 shrink-0 text-areia-2 group-hover:text-tinta-3" />
         <div className="min-w-0 flex-1">
-          <Link href={`/leads/${l.id}`} className="block text-[13.5px] font-semibold leading-snug hover:text-azul-escuro">
+          {/* O link cobre o cartão inteiro (alvo de toque grande); o seletor de etapa fica por cima dele. */}
+          <Link href={`/leads/${l.id}`} draggable={false} className="block text-[13.5px] font-semibold leading-snug after:absolute after:inset-0 after:rounded-md after:content-[''] hover:text-azul-escuro">
             {l.nome}
           </Link>
           <p className="mt-0.5 text-xs text-tinta-3">{[l.segmento, l.cidade].filter(Boolean).join(" · ")}</p>
@@ -263,7 +264,7 @@ function CardLead({
         id={`mover-${l.id}`}
         value={l.etapa}
         onChange={(e) => aoMover(e.target.value as EtapaId)}
-        className="mt-2.5 min-h-9 w-full rounded-[5px] border border-areia bg-superficie px-2 text-xs text-tinta-2 hover:border-tinta-3 pointer-coarse:min-h-11 pointer-coarse:text-base"
+        className="relative z-10 mt-2.5 min-h-9 w-full rounded-[5px] border border-areia bg-superficie px-2 text-xs text-tinta-2 hover:border-tinta-3 pointer-coarse:min-h-11 pointer-coarse:text-base"
       >
         {ETAPAS.map((e) => <option key={e.id} value={e.id}>Mover para: {e.nome}</option>)}
       </select>

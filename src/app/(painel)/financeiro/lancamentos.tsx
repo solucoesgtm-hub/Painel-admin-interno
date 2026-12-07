@@ -86,7 +86,7 @@ export function LinkComprovante({ href }: { href: string }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-azul-escuro hover:underline"
+      className="inline-flex items-center gap-1 text-azul-escuro hover:underline pointer-coarse:min-h-11"
       aria-label="Abrir comprovante (abre em nova aba)"
     >
       <ExternalLink aria-hidden className="size-3" />
