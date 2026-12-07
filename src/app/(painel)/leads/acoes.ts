@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { esquemaEditarLead, esquemaMoverEtapa, esquemaNovoLead } from "@/lib/regras/funil";
-import { arquivarLead, atualizarLead, criarLead, moverLead } from "@/lib/repositorio";
+import { arquivarLead, atualizarLead, criarLead, excluirLeadDeVez, moverLead } from "@/lib/repositorio";
 import { exigirSocio } from "@/lib/sessao";
 
 export type Resultado = { ok: true; id?: string } | { ok: false; erros: Record<string, string>; mensagem: string };
@@ -58,6 +58,22 @@ export async function acaoEditarLead(dados: unknown): Promise<Resultado> {
     return { ok: true };
   } catch {
     return { ok: false, erros: {}, mensagem: "Não foi possível salvar as alterações. Tente de novo." };
+  }
+}
+
+/** Exclui de vez um lead arquivado (pedido do titular dos dados, LGPD). */
+export async function acaoExcluirLeadDeVez(dados: unknown): Promise<Resultado> {
+  const socio = await exigirSocio();
+  const r = z.object({ leadId: z.string().min(1).max(64) }).safeParse(dados);
+  if (!r.success) return { ok: false, erros: {}, mensagem: "Lead inválido." };
+  try {
+    await excluirLeadDeVez(r.data.leadId, socio);
+    revalidatePath("/leads");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (e) {
+    const mensagem = e instanceof Error && e.message.startsWith("Arquive") ? e.message : "Não foi possível excluir o lead. Tente de novo.";
+    return { ok: false, erros: {}, mensagem };
   }
 }
 

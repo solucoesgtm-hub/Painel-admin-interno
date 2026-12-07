@@ -324,6 +324,28 @@ export async function arquivarLead(leadId: string, arquivar: boolean, socio: { i
   registrar(socio.nome, "editou", "lead", `${lead.nome} ${arquivar ? "arquivado" : "voltou ao funil"}`);
 }
 
+/**
+ * Exclui o lead de vez (pedido do titular, LGPD). Só lead arquivado: arquivar primeiro evita
+ * apagar por engano. Diagnósticos, gerações da IA e histórico do lead saem junto.
+ */
+export async function excluirLeadDeVez(leadId: string, socio: { id: string; nome: string }) {
+  const lead = await buscarLead(leadId);
+  if (!lead) throw new Error("Lead não encontrado.");
+  if (!lead.arquivadoEm) throw new Error("Arquive o lead antes de excluir de vez.");
+  if (!modoDemo) {
+    const { excluirLeadDeVez } = await neon();
+    return excluirLeadDeVez(leadId, socio.id);
+  }
+  const m = memoria();
+  for (const p of m.planosIa.filter((x) => x.leadId === leadId && x.custoBRL > 0))
+    (m.usoIa ??= []).push({ finalidade: "Relatório do lead (lead excluído)", custoBRL: p.custoBRL, em: p.criadoEm });
+  m.planosIa = m.planosIa.filter((x) => x.leadId !== leadId);
+  m.diagnosticos = m.diagnosticos.filter((x) => x.leadId !== leadId);
+  m.leads = m.leads.filter((x) => x.id !== leadId);
+  for (const c of m.contratos) if (c.leadId === leadId) c.leadId = null;
+  registrar(socio.nome, "excluiu", "lead", "Lead excluído de vez (LGPD)");
+}
+
 /** Edita dados, próximo passo e valores da proposta do lead, com registro no histórico. */
 export async function atualizarLead(dados: DadosEditarLead, socio: { id: string; nome: string }) {
   const lead = await buscarLead(dados.leadId);

@@ -47,7 +47,15 @@ export function estadoConexoes(): EstadoConexao[] {
         ? `Relatório do lead: ${modeloDe("diagnostico")} · editais: ${modeloDe("edital")} · contratos: ${modeloDe("contrato")}`
         : "Sem a chave, o relatório e a análise de edital usam um exemplo e o contrato o escopo padrão, sem custo.",
     },
-    { id: "gmail", nome: "Gmail", para: "Ler a caixa de entrada, separar por regras simples e criar rascunhos de resposta (nunca envia sozinho).", situacao: situacao(3, gmail), faltando: gmail },
+    {
+      id: "gmail",
+      nome: "Gmail",
+      para: "Ler a caixa de entrada direto pelo painel, separar por regras simples e criar rascunhos de resposta (nunca envia sozinho).",
+      situacao: situacao(3, gmail),
+      faltando: gmail,
+      // A análise da caixa já chega pela Muse (tela E-mail); esta conexão é opcional.
+      detalhe: "Opcional: a análise da caixa da GTM já chega pela Muse às 9h e às 16h, na tela E-mail.",
+    },
     {
       id: "banco",
       nome: "Banco Inter",

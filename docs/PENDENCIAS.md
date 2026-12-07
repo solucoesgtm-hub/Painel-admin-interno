@@ -1,19 +1,15 @@
 # Pendências
 
 ## Credenciais que faltam
-Já cadastradas na Vercel: `DATABASE_URL`, `AUTH_SECRET` e `ANTHROPIC_API_KEY` (IA testada em produção em 07/12/2026).
+Já cadastradas na Vercel: `DATABASE_URL`, `AUTH_SECRET`, `ANTHROPIC_API_KEY` (IA testada em 07/12/2026), `GOOGLE_AGENDA_*` (teste OK em 07/12/2026), `VAPID_*` e `MUSE_API_TOKEN`.
+O e-mail da GTM já é analisado pela Muse (relatórios das 9h e 16h na tela E-mail); a conexão direta do Gmail é opcional.
 
 | Credencial | Para quê | Como obter |
 | --- | --- | --- |
 | Bucket S3/R2 | PDFs de editais e contratos | Cloudflare R2 |
-| `INTER_*` (certificado, chave, client id/secret) | Saldo e extrato (código pronto em `src/lib/conexoes/banco.ts`) | Após abrir a conta PJ; ver `docs/CONEXOES.md` |
-| `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` | Triagem do e-mail e rascunhos | Google Cloud + `npm run gmail:autorizar`; ver `docs/CONEXOES.md` |
+| `INTER_*` (certificado, chave, client id/secret) | Saldo e extrato (código pronto em `src/lib/conexoes/banco.ts`) | Decidido em 07/12/2026: fica para depois. Após abrir a conta PJ; ver `docs/CONEXOES.md` |
+| `GMAIL_*` (opcional) | Só se o painel tiver que ler a caixa sozinho, sem a Muse | Google Cloud + `npm run gmail:autorizar`; ver `docs/CONEXOES.md` |
 | `WHATSAPP_*` / `META_APP_SECRET` | WhatsApp Business | App na Meta + usuário do sistema; ver `docs/CONEXOES.md` |
-| `GOOGLE_AGENDA_ID` / `GOOGLE_AGENDA_CREDENCIAIS` | Agenda real da GTM | Conta de serviço no Google Cloud + agenda compartilhada (ver `docs/GOOGLE-AGENDA.md`) |
-
-## Material faltando
-- `docs/marca/` com os arquivos da logo — hoje há uma marca provisória em `src/components/layout/logo.tsx`.
-- Estudo do sistema e imagens dos protótipos em `docs/` — as telas foram desenhadas a partir da especificação; comparar quando chegarem.
 
 ## Próximas telas (a camada de conexão já está pronta)
 - Financeiro: guardar o extrato no Neon (hoje é lido do banco com cache de 5 min) e ligar à mão uma entrada do banco a uma mensalidade quando a conciliação automática não acerta (hoje dá para "Marcar como pago", e o mesmo valor no extrato não é contado duas vezes).
@@ -46,6 +42,8 @@ Já cadastradas na Vercel: `DATABASE_URL`, `AUTH_SECRET` e `ANTHROPIC_API_KEY` (
 - Editais em ZIP ou DOCX ainda não são lidos pela IA (ver Licitações).
 
 ## Decisões em aberto
+- Logo: fica a do painel (`src/components/layout/logo.tsx`). Logo oficial e imagens de protótipos descartadas por enquanto (decisão de 07/12/2026).
+- Catálogo: são os sistemas que a GTM faz. Será mostrado depois num site próprio da GTM, ligado a este painel.
 - Com o Neon ligado, ainda usam dados de demonstração só o catálogo de produtos e a automação (agentes e aprovações). Financeiro (lançamentos do painel + Inter quando ligado), editais, documentos, contratos e agenda (Google, quando a credencial existir) já são reais.
-- Leads não são excluídos: são arquivados (saem do funil e das contas e podem voltar). Se um dia for preciso apagar de vez (pedido do titular dos dados, LGPD), falta a exclusão definitiva.
+- Leads são arquivados (saem do funil e das contas e podem voltar). Lead arquivado tem "Excluir de vez" (pedido do titular, LGPD): apaga ficha, diagnósticos, relatórios da IA e histórico do lead; contratos e projetos ficam sem o vínculo; o custo da IA continua no mês. Eventos da Google Agenda com o nome do lead não são apagados (apagar à mão na agenda).
 - Login: além do bloqueio por e-mail, há limite de 20 recusas por IP na mesma janela. Se os três sócios errarem muito na mesma rede, o IP fica bloqueado até a janela passar.
