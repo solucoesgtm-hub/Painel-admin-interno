@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { converterFinep } from "../editais/fontes/finep";
 import { lerPaginaFapes } from "../editais/fontes/fapes";
-import { desembrulharLink, lerPaginaBndes } from "../editais/fontes/bndes";
+import { buscarBndes, desembrulharLink, ESPERAS_BNDES_MS, lerPaginaBndes } from "../editais/fontes/bndes";
 import { lerPaginaCnpq } from "../editais/fontes/cnpq";
 import { avaliarEncaixe, diasAtePrazo, lerPrazo, lerReais, lerValor, ordenarEditais, PERFIL_GTM_PADRAO, textoLimpo, type EditalEncontrado } from "./radar-editais";
 
@@ -158,5 +158,47 @@ describe("radar de editais — CNPq e BNDES", () => {
     expect(avaliarEncaixe({ ...lista[0]!, prazo: "2027-01-10T23:59:00-03:00" }, PERFIL_GTM_PADRAO, AGORA).nivel).toBe("encaixa");
     expect(desembrulharLink("https://exemplo.test/direto")).toBe("https://exemplo.test/direto");
     expect(lerPaginaBndes("<html>sem seção</html>")).toEqual([]);
+  });
+});
+
+describe("radar de editais — BNDES tenta de novo", () => {
+  const pagina = "<h3>Chamadas em andamento</h3><h4>CPSI Nº 001/2026</h4><p>Desafio de teste.</p>";
+  const semEspera = async () => {};
+
+  it("conexão caída na 1ª tentativa: tenta de novo e lê a página", async () => {
+    let chamadas = 0;
+    const fetcher = (async () => {
+      chamadas++;
+      if (chamadas === 1) throw new TypeError("fetch failed");
+      return new Response(pagina, { status: 200 });
+    }) as unknown as typeof fetch;
+    const lista = await buscarBndes(fetcher, semEspera);
+    expect(chamadas).toBe(2);
+    expect(lista).toHaveLength(1);
+  });
+
+  it("erro 503 seguido de 200 também se recupera", async () => {
+    const respostas = [new Response("", { status: 503 }), new Response(pagina, { status: 200 })];
+    const fetcher = (async () => respostas.shift()!) as unknown as typeof fetch;
+    expect(await buscarBndes(fetcher, semEspera)).toHaveLength(1);
+  });
+
+  it("falha em todas as tentativas: desiste e repassa o erro", async () => {
+    let chamadas = 0;
+    const esperas: number[] = [];
+    const fetcher = (async () => {
+      chamadas++;
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    await expect(buscarBndes(fetcher, async (ms) => void esperas.push(ms))).rejects.toThrow("fetch failed");
+    expect(chamadas).toBe(ESPERAS_BNDES_MS.length + 1);
+    expect(esperas).toEqual(ESPERAS_BNDES_MS);
+  });
+
+  it("erro 404 não tenta de novo", async () => {
+    let chamadas = 0;
+    const fetcher = (async () => (chamadas++, new Response("", { status: 404 }))) as unknown as typeof fetch;
+    await expect(buscarBndes(fetcher, semEspera)).rejects.toThrow("BNDES respondeu 404.");
+    expect(chamadas).toBe(1);
   });
 });

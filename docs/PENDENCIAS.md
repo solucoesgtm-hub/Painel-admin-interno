@@ -25,6 +25,7 @@ O e-mail da GTM já é analisado pela Muse (relatórios das 9h e 16h na tela E-m
 - InovAtiva: o "Painel de Oportunidades" mistura eventos e chamadas antigas, sem prazo. Rever quando abrir um novo ciclo do InovAtiva Brasil.
 - Centelha: a lista "Inscrições abertas" da página inicial fica escondida e desatualizada. O Centelha ES sai no edital da FAPES, que já é lido.
 - BNDES: a lista de desafios não traz prazo; o encaixe marca "conferir no link".
+- BNDES: a rotina das 6h falhou de 05 a 07/12 com "fetch failed", mas a busca manual pela Vercel funcionou (3 desafios). Agora tenta 3 vezes (espera de 10 s e de 30 s) e grava a causa da falha. Se voltar a falhar, ver a causa na tela de Automação.
 
 ## Documentos e certidões
 - Os arquivos ficam no Google Drive (o Hub guarda o link). Se quiserem os PDFs dentro do Hub, falta o bucket (R2).

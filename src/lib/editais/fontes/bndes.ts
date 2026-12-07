@@ -59,12 +59,28 @@ export function lerPaginaBndes(html: string): EditalEncontrado[] {
   return saida;
 }
 
-export async function buscarBndes(fetcher: typeof fetch = fetch): Promise<EditalEncontrado[]> {
-  const r = await fetcher(PAGINA_BNDES, {
-    headers: { "user-agent": "Mozilla/5.0 (compatible; GTMHub/1.0; radar de editais)" },
-    signal: AbortSignal.timeout(25_000),
-    cache: "no-store",
-  });
+/** Esperas antes da 2ª e da 3ª tentativa. O portal do BNDES às vezes derruba a conexão cedo (rotina das 6h). */
+export const ESPERAS_BNDES_MS = [10_000, 30_000];
+
+const pausa = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+export async function buscarBndes(fetcher: typeof fetch = fetch, esperar: (ms: number) => Promise<void> = pausa): Promise<EditalEncontrado[]> {
+  let r: Response | null = null;
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      r = await fetcher(PAGINA_BNDES, {
+        headers: { "user-agent": "Mozilla/5.0 (compatible; GTMHub/1.0; radar de editais)" },
+        signal: AbortSignal.timeout(25_000),
+        cache: "no-store",
+      });
+      // Erro do servidor (5xx) costuma ser passageiro: tenta de novo. Os outros vão direto para a falha.
+      if (r.status < 500 || tentativa >= ESPERAS_BNDES_MS.length) break;
+    } catch (e) {
+      // Conexão caída ou tempo esgotado: tenta de novo; na última vez, a falha sobe com a causa.
+      if (tentativa >= ESPERAS_BNDES_MS.length) throw e;
+    }
+    await esperar(ESPERAS_BNDES_MS[tentativa]!);
+  }
   if (!r.ok) throw new Error(`BNDES respondeu ${r.status}.`);
   const html = await r.text();
   if (!/Chamadas em andamento/i.test(html)) throw new Error("A página de chamadas de inovação do BNDES mudou de formato.");
