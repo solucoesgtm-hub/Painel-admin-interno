@@ -786,7 +786,7 @@ export async function notificarMensagem(autor: { id: string; nome: string }, tex
 }
 
 /** Avisa todos os sócios, em todos os aparelhos que ativaram. Devolve quantos aparelhos receberam. */
-export async function notificarSocios(aviso: { titulo: string; texto: string; url: string; tag?: string }): Promise<number> {
+export async function notificarSocios(aviso: { titulo: string; texto: string; url: string; tag?: string; renotify?: boolean }): Promise<number> {
   const { enviarAvisos, pushConfigurado } = await import("./push");
   if (!pushConfigurado()) return 0;
   const lista = modoDemo ? (memoria().inscricoes ?? []) : await (await consultasChat()).todasInscricoes();

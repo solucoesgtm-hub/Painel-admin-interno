@@ -22,7 +22,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { avisoRelatorioMuse, type TipoMuse, type TurnoMuse } from "@/lib/regras/muse";
+import { avisoVarreduraMuse, type TurnoMuse } from "@/lib/regras/muse";
 import { notificarSocios } from "@/lib/repositorio";
 
 export const runtime = "nodejs";
@@ -157,7 +157,9 @@ export async function POST(req: NextRequest) {
        DO UPDATE SET resumo = EXCLUDED.resumo, itens = EXCLUDED.itens,
                      metricas = EXCLUDED.metricas,
                      atualizado_em = NOW(), lido = false
-       RETURNING id, (xmax = 0) AS novo`,
+       RETURNING id, (xmax = 0) AS novo,
+         -- Quantos relatórios desse turno já existiam antes deste (não conta o próprio).
+         (SELECT count(*)::int FROM muse_relatorios m WHERE m.data = $1 AND m.turno = $2) AS antes`,
       [data, body.turno, body.tipo, resumo, JSON.stringify(itens), JSON.stringify(metricas(body.metricas) ?? {})],
     );
     // Limpeza: relatórios com mais de 90 dias saem do banco.
@@ -166,9 +168,12 @@ export async function POST(req: NextRequest) {
       [DIAS_GUARDADOS],
     );
     const linha = (rows as Record<string, unknown>[])[0];
-    // Avisa os sócios pelo app (Web Push) depois de responder: a Muse não espera o envio.
-    const aviso = avisoRelatorioMuse({ tipo: body.tipo as TipoMuse, turno: body.turno as TurnoMuse, resumo, itens });
-    after(() => notificarSocios(aviso).catch((e) => console.warn("[muse] aviso não enviado:", e instanceof Error ? e.message : e)));
+    // Um aviso só por varredura: sai com o primeiro relatório novo do turno, depois de responder
+    // (a Muse não espera o envio). Reenvio de relatório não avisa de novo.
+    if (linha.novo && Number(linha.antes) === 0) {
+      const aviso = avisoVarreduraMuse(data, body.turno as TurnoMuse);
+      after(() => notificarSocios(aviso).catch((e) => console.warn("[muse] aviso não enviado:", e instanceof Error ? e.message : e)));
+    }
     return NextResponse.json(
       {
         id: String(linha.id),

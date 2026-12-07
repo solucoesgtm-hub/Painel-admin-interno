@@ -7,8 +7,8 @@ import "server-only";
 import webpush from "web-push";
 
 export type Inscricao = { endpoint: string; p256dh: string; auth: string };
-/** `tag`: avisos com a mesma etiqueta se substituem no aparelho (padrão: a do chat). */
-export type Aviso = { titulo: string; texto: string; url: string; naoLidas?: number; tag?: string };
+/** `tag`: avisos com a mesma etiqueta se substituem no aparelho. `renotify: false`: a troca é silenciosa. */
+export type Aviso = { titulo: string; texto: string; url: string; naoLidas?: number; tag?: string; renotify?: boolean };
 
 let configurado: boolean | null = null;
 

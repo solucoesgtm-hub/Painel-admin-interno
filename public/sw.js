@@ -28,7 +28,7 @@ self.addEventListener("push", (evento) => {
         badge: "/icone-192.png",
         // Cada assunto tem a própria etiqueta: um aviso novo só substitui outro do mesmo assunto.
         tag: dados.tag || (ehChat ? "chat-gtm" : `gtm-${Date.now()}`),
-        renotify: true,
+        renotify: dados.renotify !== false,
         timestamp: Date.now(),
         data: { url: dados.url },
       });
