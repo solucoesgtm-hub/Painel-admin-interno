@@ -42,6 +42,13 @@ O e-mail da GTM já é analisado pela Muse (relatórios das 9h e 16h na tela E-m
 - O plano do protótipo sai em duas chamadas (o esquema inteiro passa do limite da saída estruturada da API). Se um campo novo for somado aos esquemas, conferir se a API não volta a recusar ("compiled grammar is too large").
 - Editais em ZIP ou DOCX ainda não são lidos pela IA (ver Licitações).
 
+## Segurança (verificação de 07/12/2026)
+- Conferido: login com scrypt e bloqueio por tentativas; toda tela, ação e rota pede login ou chave; rotas da Muse, do cron e do WhatsApp recusam sem a chave certa; cabeçalhos de segurança ativos; nenhum segredo no repositório nem no histórico; npm audit sem vulnerabilidades.
+- Corrigido: a planilha do contador não deixa mais uma descrição virar fórmula no Excel.
+- Risco baixo, para depois: a política de scripts (CSP) ainda aceita script em linha (`unsafe-inline`); dá para trocar por nonce, já que as telas são geradas a cada acesso.
+- Risco baixo: o repositório é público e mostra o e-mail pessoal de quem fez os commits. Para os próximos, usar o e-mail "noreply" do GitHub em `git config user.email`.
+- Risco baixo: o download do PDF do edital bloqueia endereços internos pelo nome, mas não confere o IP final. Só sócios logados usam.
+
 ## Decisões em aberto
 - Logo: fica a do painel (`src/components/layout/logo.tsx`). Logo oficial e imagens de protótipos descartadas por enquanto (decisão de 07/12/2026).
 - Catálogo: são os sistemas que a GTM faz. Será mostrado depois num site próprio da GTM, ligado a este painel.

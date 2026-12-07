@@ -149,7 +149,12 @@ export function serieMensal(extrato: LancamentoBanco[], meses: number, hoje = ho
 
 /** Planilha do contador: CSV com ";" e vírgula decimal (abre direto no Excel em português). */
 export function planilhaContador(extrato: (LancamentoBanco & { origem?: "manual" | "banco"; comprovante?: string })[]): string {
-  const campo = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // Texto que começa com = + - @ (ou tab/CR) vira fórmula no Excel: um apóstrofo na frente o deixa como texto.
+  // Importa porque a descrição pode vir de fora (mensagem de um PIX recebido).
+  const campo = (bruto: string) => {
+    const v = /^[=+\-@\t\r]/.test(bruto) ? `'${bruto}` : bruto;
+    return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   const linhas = [...extrato]
     .sort((x, y) => x.data.localeCompare(y.data))
     .map((l) =>

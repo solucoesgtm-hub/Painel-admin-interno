@@ -74,4 +74,11 @@ describe("extrato", () => {
     const manual = planilhaContador([{ ...lanc({ descricao: "Implantação", valor: 500, categoria: "Implantação" }), origem: "manual", comprovante: "https://exemplo.test/c" }]);
     expect(manual.split("\r\n")[1]).toBe("10/11/2026;Entrada;Implantação;Implantação;500,00;Lançado no painel;https://exemplo.test/c");
   });
+
+  it("descrição que começa com = + - @ não vira fórmula no Excel", () => {
+    const csv = planilhaContador([lanc({ descricao: '=HYPERLINK("https://exemplo.test";"clique")' }), lanc({ data: "2026-11-11", descricao: "@SOMA(1)" })]);
+    const linhas = csv.split("\r\n");
+    expect(linhas[1]).toContain(`;"'=HYPERLINK(""https://exemplo.test"";""clique"")";`);
+    expect(linhas[2]).toContain(";'@SOMA(1);");
+  });
 });
