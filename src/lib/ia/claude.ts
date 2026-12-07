@@ -101,6 +101,8 @@ export async function gerarEstruturado<T>(opcoes: {
       ultimoErro = "A resposta da IA veio em formato inesperado.";
     } catch (e) {
       somar(total, uso);
+      // Detalhe técnico só no log do servidor (a tela mostra a mensagem curta).
+      if (e instanceof Anthropic.APIError) console.error(`[ia] ${opcoes.finalidade} ${modelo} tentativa ${tentativa}: ${e.status} ${e.message.slice(0, 500)}`);
       ultimoErro =
         e instanceof Anthropic.AuthenticationError ? "Chave da API do Claude inválida."
         : e instanceof Anthropic.RateLimitError ? "Limite de uso da API atingido. Tente em alguns minutos."
